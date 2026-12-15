@@ -31,8 +31,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       data-theme="light"
+      suppressHydrationWarning
       className={`${display.variable} ${body.variable} ${mono.variable}`}
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try {
+              if (localStorage.getItem("benzene-theme") === "dark") {
+                document.documentElement.dataset.theme = "dark";
+              }
+            } catch {}`,
+          }}
+        />
+      </head>
       <body>{children}</body>
     </html>
   );

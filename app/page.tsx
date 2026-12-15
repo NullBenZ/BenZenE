@@ -8,6 +8,7 @@ import { Network } from "lucide-react";
 import {
   siC,
   siCplusplus,
+  siCss,
   siGit,
   siHtml5,
   siJavascript,
@@ -16,13 +17,86 @@ import {
   siRust,
   type SimpleIcon,
 } from "simple-icons";
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
-import PetalClicks from "../components/PetalClicks";
-import DarkCutscene, {
-  IDLE_PRELOAD_TIMEOUT_MS,
-  preloadDarkCutsceneAssets,
-  shouldPlayDarkCutscene,
-} from "../components/DarkCutscene";
+import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+
+const INK_CONFIG = {
+  INK_DURATION: 5, // Seconds for the ink front to reach every corner.
+  HERO_MORPH_DURATION: 0.8, // Seconds for the same image to settle into the dark hero.
+  FRONT_WOBBLE: 0.9, // Maximum displacement from domain-warped noise.
+  FINGER_STRENGTH: 0.18, // Radial streak depth.
+  EDGE_SOFT: 0.01, // Base softness; fwidth adds pixel antialiasing.
+  DROPLET_COUNT: 4, // Secondary blobs that merge into the main front.
+  RESOLUTION_SCALE: 0.6, // Render scale before the browser upscales the canvas.
+  FRONT_RANGE: 2.5, // Covers the 2.394 maximum field with a small edge-antialiasing margin.
+} as const;
+
+const INK_VERTEX_SHADER = `#version 300 es
+in vec2 a_position;
+out vec2 v_uv;
+void main() { v_uv = a_position * 0.5 + 0.5; gl_Position = vec4(a_position, 0.0, 1.0); }
+`;
+
+const INK_FRAGMENT_SHADER = `#version 300 es
+precision highp float;
+uniform vec2 u_res;
+uniform vec2 u_origin;
+uniform float u_progress;
+uniform vec3 u_color;
+uniform float u_seed;
+uniform float u_time;
+uniform float u_droplet_count;
+in vec2 v_uv;
+out vec4 outColor;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + 17.1; a *= 0.5; }
+  return v / 0.96875;
+}
+float fieldAt(vec2 px, float seed) {
+  float scale = max(u_res.x, u_res.y);
+  vec2 p = (px - u_origin) / scale;
+  float farthest = max(max(length(vec2(0.0, 0.0) - u_origin), length(vec2(u_res.x, 0.0) - u_origin)),
+    max(length(vec2(0.0, u_res.y) - u_origin), length(u_res - u_origin))) / scale;
+  float d = length(p) / farthest;
+  vec2 q = vec2(fbm(p * 2.2 + seed), fbm(p * 2.2 + 5.2 + seed));
+  float n = fbm(p * 3.0 + 1.6 * q + u_time * 0.05 + seed);
+  float field = d - (n - 0.5) * __FRONT_WOBBLE__;
+  float angle = atan(p.y, p.x);
+  field -= __FINGER_STRENGTH__ * fbm(vec2(angle * 7.0 + seed, d * 1.5)) * smoothstep(0.0, 0.5, d);
+  return field;
+}
+float smin(float a, float b, float k) {
+  float h = max(k - abs(a - b), 0.0) / k;
+  return min(a, b) - h * h * k * 0.25;
+}
+void main() {
+  vec2 px = vec2(v_uv.x, 1.0 - v_uv.y) * u_res;
+  float field = fieldAt(px, u_seed);
+  for (int i = 0; i < 4; i++) {
+    if (float(i) >= u_droplet_count) break;
+    float fi = float(i);
+    vec2 rnd = vec2(hash(vec2(u_seed + fi * 13.7, 2.1)), hash(vec2(u_seed + fi * 7.3, 8.4)));
+    vec2 center = u_origin + (rnd - 0.5) * u_res * 0.30;
+    float drop = fieldAt(px + u_origin - center, u_seed + fi * 19.17);
+    float offset = 0.06 + fi * 0.14 / max(u_droplet_count - 1.0, 1.0);
+    drop += offset * __FRONT_RANGE__;
+    field = smin(field, drop, 0.08);
+  }
+  float front = u_progress * __FRONT_RANGE__;
+  float edge = max(__EDGE_SOFT__, fwidth(field));
+  float mask = u_progress >= 1.0 ? 1.0 : smoothstep(field - edge, field + edge, front);
+  float rim = smoothstep(0.0, edge * 2.0, front - field) *
+    (1.0 - smoothstep(edge * 2.0, edge * 5.0, front - field));
+  vec3 color = u_color * (1.0 - rim * 0.06);
+  outColor = vec4(color * mask, mask);
+}
+`;
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
@@ -55,69 +129,70 @@ const projects: Project[] = [
 
 type Skill = {
   name: string;
-  icon: SimpleIcon | "network" | { fallback: string };
+  icon: SimpleIcon | "network";
   learning?: boolean;
 };
 
+function subscribeToTheme(notify: () => void) {
+  const observer = new MutationObserver(notify);
+  observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+
 function ThemeControls() {
-  const [dark, setDark] = useState(false);
+  const dark = useSyncExternalStore(
+    subscribeToTheme,
+    () => document.documentElement.dataset.theme === "dark",
+    () => false,
+  );
   const [transitioning, setTransitioning] = useState(false);
   const [announcement, setAnnouncement] = useState("");
-  const [cutsceneActive, setCutsceneActive] = useState(false);
-  const overlayRef = useRef<SVGSVGElement>(null);
-  const inkCircleRef = useRef<SVGCircleElement>(null);
-  const inkFilterRef = useRef<SVGFilterElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
-  const previousOverflowRef = useRef("");
+  const themeAssetsReadyRef = useRef<Promise<void>>(Promise.resolve());
+  const darkArtMotionRef = useRef<{
+    image: HTMLElement;
+    parent: Node;
+    nextSibling: Node | null;
+    originalStyle: string | null;
+    tween: gsap.core.Tween | null;
+  } | null>(null);
 
   useEffect(() => {
-    setDark(document.documentElement.dataset.theme === "dark");
-  }, []);
-
-  useEffect(() => {
-    let idleId: number | undefined;
-    let fallbackTimer: number | undefined;
-    if (typeof window.requestIdleCallback === "function") {
-      idleId = window.requestIdleCallback(preloadDarkCutsceneAssets, {
-        timeout: IDLE_PRELOAD_TIMEOUT_MS,
-      });
-    } else {
-      fallbackTimer = window.setTimeout(
-        preloadDarkCutsceneAssets,
-        IDLE_PRELOAD_TIMEOUT_MS,
-      );
-    }
-    return () => {
-      if (idleId !== undefined) window.cancelIdleCallback(idleId);
-      if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
-    };
-  }, []);
-
-  const onCutsceneBegin = useCallback(() => {
-    if (overlayRef.current) gsap.set(overlayRef.current, { clearProps: "all" });
-  }, []);
-
-  const onCutsceneComplete = useCallback(() => {
     const root = document.documentElement;
-    root.style.overflow = previousOverflowRef.current;
-    delete root.dataset.themeTransitioning;
-    setCutsceneActive(false);
-    setTransitioning(false);
-    window.requestAnimationFrame(() => {
-      toggleRef.current?.focus({ preventScroll: true });
-    });
+    const bodyFont = getComputedStyle(root).getPropertyValue("--font-body-family").trim();
+    const monoFont = getComputedStyle(root).getPropertyValue("--font-mono-family").trim();
+    const fontsReady = Promise.all([
+      document.fonts.load(`400 16px ${bodyFont}`),
+      document.fonts.load(`850 16px ${bodyFont}`),
+      document.fonts.load(`400 16px ${monoFont}`),
+    ]).then(() => undefined).catch(() => undefined);
+    const artReady = [".hero-art-image-light", ".hero-art-image-dark"]
+      .map((selector) => document.querySelector<HTMLImageElement>(selector))
+      .filter((image): image is HTMLImageElement => Boolean(image))
+      .map((image) => image.decode().catch(() => undefined));
+    themeAssetsReadyRef.current = Promise.all([fontsReady, ...artReady]).then(() => undefined);
   }, []);
 
   const switchTheme = (event: MouseEvent<HTMLButtonElement>) => {
     if (transitioning) return;
+    const darkArt = document.querySelector<HTMLImageElement>(".hero-art-image-dark");
+    const interruptedArtMotion = darkArtMotionRef.current;
+    if (interruptedArtMotion) {
+      interruptedArtMotion.tween?.kill();
+      interruptedArtMotion.parent.insertBefore(
+        interruptedArtMotion.image,
+        interruptedArtMotion.nextSibling?.parentNode === interruptedArtMotion.parent
+          ? interruptedArtMotion.nextSibling
+          : null,
+      );
+      if (interruptedArtMotion.originalStyle === null) interruptedArtMotion.image.removeAttribute("style");
+      else interruptedArtMotion.image.setAttribute("style", interruptedArtMotion.originalStyle);
+      darkArtMotionRef.current = null;
+    }
     const nextDark = !dark;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const root = document.documentElement;
     const previousOverflow = root.style.overflow;
-    previousOverflowRef.current = previousOverflow;
-    const overlay = overlayRef.current;
-    const inkCircle = inkCircleRef.current;
-    const inkFilter = inkFilterRef.current;
     const button = event.currentTarget;
     const rect = button.getBoundingClientRect();
     const x = event.detail === 0 ? rect.left + rect.width / 2 : event.clientX;
@@ -126,81 +201,261 @@ function ThemeControls() {
     root.dataset.themeTransitioning = "true";
     setAnnouncement(nextDark ? "Dark mode on" : "Light mode on");
 
+    const applyTheme = () => {
+      const theme = nextDark ? "dark" : "light";
+      root.dataset.theme = theme;
+      try {
+        localStorage.setItem("benzene-theme", theme);
+      } catch {
+        // Storage can be unavailable in private browsing.
+      }
+    };
     const applyThemeAtFullCover = () => {
-      root.dataset.theme = nextDark ? "dark" : "light";
-      setDark(nextDark);
+      applyTheme();
       root.style.overflow = previousOverflow;
       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-      ScrollTrigger.refresh();
+      // Refresh scroll measurements after the covered page has been revealed.
+      window.requestAnimationFrame(() => ScrollTrigger.refresh());
       root.style.overflow = "hidden";
     };
-
-    const fadeInkAndUnlock = () => {
-      if (overlay) {
-        gsap.to(overlay, {
-          opacity: 0,
-          duration: 0.6,
-          onComplete: () => {
-            gsap.set(overlay, { clearProps: "all" });
-            root.style.overflow = previousOverflow;
-            delete root.dataset.themeTransitioning;
-            setTransitioning(false);
-          },
-        });
-      } else {
-        root.style.overflow = previousOverflow;
-        delete root.dataset.themeTransitioning;
-        setTransitioning(false);
-      }
+    const unlock = () => {
+      root.style.overflow = previousOverflow;
+      delete root.dataset.themeTransitioning;
+      setTransitioning(false);
+      window.requestAnimationFrame(() => toggleRef.current?.focus({ preventScroll: true }));
     };
-
-    const finish = () => {
-      applyThemeAtFullCover();
-      if (nextDark && shouldPlayDarkCutscene()) {
-        setCutsceneActive(true);
-        return;
-      }
-      fadeInkAndUnlock();
-    };
-
-    if (reduced || !overlay || !inkCircle || !inkFilter) {
+    const crossfade = (duration: number) => {
+      root.style.setProperty("--theme-fade-duration", `${duration}ms`);
       root.classList.add("theme-crossfade");
-      root.dataset.theme = nextDark ? "dark" : "light";
-      setDark(nextDark);
-      window.setTimeout(() => {
-        root.classList.remove("theme-crossfade");
-        delete root.dataset.themeTransitioning;
-        setTransitioning(false);
-        ScrollTrigger.refresh();
-      }, 200);
+      void themeAssetsReadyRef.current.then(() => {
+        applyTheme();
+        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+        root.style.overflow = previousOverflow;
+        window.setTimeout(() => {
+          root.classList.remove("theme-crossfade");
+          root.style.removeProperty("--theme-fade-duration");
+          ScrollTrigger.refresh();
+          delete root.dataset.themeTransitioning;
+          setTransitioning(false);
+        }, duration);
+      });
+    };
+    if (reduced) {
+      crossfade(200);
       return;
     }
-
-    const colors = getComputedStyle(root);
-    const bg = colors.getPropertyValue(nextDark ? "--theme-dark-bg" : "--theme-light-bg").trim();
-    overlay.setAttribute("viewBox", `0 0 ${window.innerWidth} ${window.innerHeight}`);
-    inkCircle.setAttribute("cx", String(x));
-    inkCircle.setAttribute("cy", String(y));
-    inkCircle.setAttribute("r", "1");
-    inkCircle.setAttribute("fill", bg);
-    inkFilter.setAttribute("x", "-100");
-    inkFilter.setAttribute("y", "-100");
-    inkFilter.setAttribute("width", String(window.innerWidth + 200));
-    inkFilter.setAttribute("height", String(window.innerHeight + 200));
-    overlay.style.opacity = "1";
-    overlay.style.visibility = "visible";
-    const radius = Math.ceil(Math.hypot(
-      Math.max(x, window.innerWidth - x),
-      Math.max(y, window.innerHeight - y),
-    )) + 120;
+    const canvas = document.createElement("canvas");
+    canvas.className = "ink-bleed-canvas";
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.pointerEvents = "none";
+    canvas.style.opacity = "1";
+    const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
+    if (!gl) {
+      crossfade(300);
+      return;
+    }
+    const compile = (type: number, source: string) => {
+      const shader = gl.createShader(type);
+      if (!shader) return null;
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        console.error("Ink shader compilation failed:", gl.getShaderInfoLog(shader));
+        gl.deleteShader(shader);
+        return null;
+      }
+      return shader;
+    };
+    const vertex = compile(gl.VERTEX_SHADER, INK_VERTEX_SHADER);
+    const fragment = compile(gl.FRAGMENT_SHADER, INK_FRAGMENT_SHADER
+      .replace("__FRONT_WOBBLE__", String(INK_CONFIG.FRONT_WOBBLE))
+      .replace("__FINGER_STRENGTH__", String(INK_CONFIG.FINGER_STRENGTH))
+      .replace("__EDGE_SOFT__", String(INK_CONFIG.EDGE_SOFT))
+      .replaceAll("__FRONT_RANGE__", String(INK_CONFIG.FRONT_RANGE)));
+    const program = gl.createProgram();
+    if (vertex && fragment && program) {
+      gl.attachShader(program, vertex);
+      gl.attachShader(program, fragment);
+      gl.linkProgram(program);
+    }
+    if (!vertex || !fragment || !program || !gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error("Ink shader program could not be linked:", program ? gl.getProgramInfoLog(program) : "allocation failed");
+      if (vertex) gl.deleteShader(vertex);
+      if (fragment) gl.deleteShader(fragment);
+      if (program) gl.deleteProgram(program);
+      crossfade(300);
+      return;
+    }
+    const buffer = gl.createBuffer();
+    if (!buffer) {
+      gl.deleteProgram(program); gl.deleteShader(vertex); gl.deleteShader(fragment);
+      crossfade(300);
+      return;
+    }
+    canvas.style.position = "fixed";
+    canvas.style.inset = "0";
+    canvas.style.width = "100vw";
+    canvas.style.height = "100vh";
+    canvas.style.height = "100svh";
+    canvas.style.zIndex = "10003";
+    document.body.appendChild(canvas);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const scale = INK_CONFIG.RESOLUTION_SCALE * dpr;
+    const width = Math.max(1, Math.ceil(window.innerWidth * scale));
+    const height = Math.max(1, Math.ceil(window.innerHeight * scale));
+    canvas.width = width;
+    canvas.height = height;
+    gl.viewport(0, 0, width, height);
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const position = gl.getAttribLocation(program, "a_position");
+    gl.enableVertexAttribArray(position);
+    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+    const loc = (name: string) => gl.getUniformLocation(program, name);
+    const resLoc = loc("u_res"), originLoc = loc("u_origin"), progressLoc = loc("u_progress");
+    const colorLoc = loc("u_color"), seedLoc = loc("u_seed"), timeLoc = loc("u_time"), dropsLoc = loc("u_droplet_count");
+    const rgb = (color: string) => {
+      const match = color.match(/^#([\da-f]{6})$/i);
+      if (!match) return [0, 0, 0];
+      const value = Number.parseInt(match[1], 16);
+      return [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
+    };
+    const targetColor = getComputedStyle(root).getPropertyValue(nextDark ? "--theme-dark-bg" : "--theme-light-bg").trim();
+    const color = rgb(targetColor);
+    const seed = Math.random() * 1000;
+    let raf = 0;
+    let disposed = false;
+    const release = () => {
+      if (disposed) return;
+      disposed = true;
+      cancelAnimationFrame(raf);
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      canvas.remove();
+      // DOM removal is the reveal. Defer GPU teardown so it cannot hold up
+      // the browser's next paint after the completion callback.
+      window.requestAnimationFrame(() => {
+        gl.deleteBuffer(buffer); gl.deleteProgram(program); gl.deleteShader(vertex); gl.deleteShader(fragment);
+        const ext = gl.getExtension("WEBGL_lose_context");
+        ext?.loseContext();
+      });
+    };
+    let transitionTween: gsap.core.Tween | undefined;
+    const onContextLost = (lostEvent: Event) => {
+      lostEvent.preventDefault();
+      transitionTween?.kill();
+      release();
+      crossfade(300);
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost);
+    let startedAt = 0;
+    const draw = (now: number, progress: number) => {
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform2f(resLoc, window.innerWidth, window.innerHeight);
+      gl.uniform2f(originLoc, x, y);
+      gl.uniform1f(progressLoc, progress);
+      gl.uniform3f(colorLoc, color[0], color[1], color[2]);
+      gl.uniform1f(seedLoc, seed);
+      gl.uniform1f(timeLoc, (now - startedAt) / 1000);
+      gl.uniform1f(dropsLoc, INK_CONFIG.DROPLET_COUNT);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
     root.style.overflow = "hidden";
-    const ink = { radius: 1 };
-    gsap.to(ink, {
-      radius,
-      duration: nextDark ? 1.4 : 1.1,
-      ease: "none",
-      onUpdate: () => inkCircle.setAttribute("r", ink.radius.toFixed(2)),
-      onComplete: finish,
+    void themeAssetsReadyRef.current.then(() => {
+      if (disposed) return;
+      startedAt = performance.now();
+      const ink = { progress: 0 };
+      draw(startedAt, 0);
+      const animate = () => { if (!disposed) raf = requestAnimationFrame((now) => { draw(now, ink.progress); animate(); }); };
+      animate();
+      transitionTween = gsap.to(ink, {
+        progress: 1,
+        duration: INK_CONFIG.INK_DURATION,
+        ease: "none",
+        onUpdate: () => draw(performance.now(), ink.progress),
+        onComplete: () => {
+          if (disposed) return;
+          performance.mark("theme-ink-complete");
+          draw(performance.now(), 1);
+          applyThemeAtFullCover();
+
+          let canvasGone = false;
+          let imageSettled = !nextDark;
+          const finish = () => {
+            if (canvasGone && imageSettled) unlock();
+          };
+
+          if (nextDark && darkArt) {
+            const slot = document.getElementById("hero-art-slot");
+            if (slot) {
+              const target = slot.getBoundingClientRect();
+              const ratio = darkArt.naturalWidth && darkArt.naturalHeight
+                ? darkArt.naturalWidth / darkArt.naturalHeight
+                : 1085 / 1450;
+              const startWidth = Math.min(window.innerWidth * 0.92, window.innerHeight * 0.78 * ratio);
+              const startHeight = startWidth / ratio;
+              const originalStyle = darkArt.getAttribute("style");
+              const parent = darkArt.parentNode!;
+              const motion = {
+                image: darkArt,
+                parent,
+                nextSibling: darkArt.nextSibling,
+                originalStyle,
+                tween: null as gsap.core.Tween | null,
+              };
+              darkArtMotionRef.current = motion;
+              document.body.appendChild(darkArt);
+              gsap.set(darkArt, {
+                position: "fixed",
+                top: (window.innerHeight - startHeight) / 2,
+                left: (window.innerWidth - startWidth) / 2,
+                right: "auto",
+                bottom: "auto",
+                width: startWidth,
+                height: startHeight,
+                maxWidth: "none",
+                maxHeight: "none",
+                // Keep the opaque moving artwork beneath page content so its
+                // 800ms travel cannot mask the website after the ink is gone.
+                zIndex: 1,
+                objectFit: "contain",
+                visibility: "visible",
+                opacity: 1,
+                pointerEvents: "none",
+              });
+              motion.tween = gsap.to(darkArt, {
+                top: target.top,
+                left: target.left,
+                width: target.width,
+                height: target.height,
+                duration: INK_CONFIG.HERO_MORPH_DURATION,
+                ease: "power3.inOut",
+                onComplete: () => {
+                  parent.insertBefore(
+                    darkArt,
+                    motion.nextSibling?.parentNode === parent ? motion.nextSibling : null,
+                  );
+                  if (motion.originalStyle === null) darkArt.removeAttribute("style");
+                  else darkArt.setAttribute("style", motion.originalStyle);
+                  if (darkArtMotionRef.current === motion) darkArtMotionRef.current = null;
+                  imageSettled = true;
+                  finish();
+                },
+              });
+            } else {
+              imageSettled = true;
+            }
+          }
+
+          // The site and decoded hero are already ready underneath the ink.
+          // Removing the full-screen canvas here makes ink completion the reveal.
+          release();
+          performance.mark("theme-site-reveal");
+          canvasGone = true;
+          finish();
+        },
+      });
     });
   };
 
@@ -213,9 +468,6 @@ function ThemeControls() {
         aria-pressed={dark}
         aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
         onClick={switchTheme}
-        onMouseEnter={preloadDarkCutsceneAssets}
-        onPointerDown={preloadDarkCutsceneAssets}
-        onFocus={preloadDarkCutsceneAssets}
         disabled={transitioning}
       >
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -224,20 +476,6 @@ function ThemeControls() {
         </svg>
       </button>
       <span className="visually-hidden" aria-live="polite" aria-atomic="true">{announcement}</span>
-      <svg className="ink-bleed-overlay" ref={overlayRef} aria-hidden="true" focusable="false">
-        <defs>
-        <filter id="ink-bleed-filter" ref={inkFilterRef} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse">
-          <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="3" seed="8" result="noise" />
-          <feDisplacementMap in="SourceGraphic" in2="noise" scale="90" />
-        </filter>
-        </defs>
-        <circle ref={inkCircleRef} cx="0" cy="0" r="1" fill="currentColor" filter="url(#ink-bleed-filter)" />
-      </svg>
-      <DarkCutscene
-        active={cutsceneActive}
-        onBegin={onCutsceneBegin}
-        onComplete={onCutsceneComplete}
-      />
     </>
   );
 }
@@ -251,7 +489,7 @@ const skills: Skill[] = [
   { name: "C++", icon: siCplusplus },
   { name: "Linux", icon: siLinux },
   { name: "HTML", icon: siHtml5 },
-  { name: "CSS", icon: { fallback: "CSS" } },
+  { name: "CSS", icon: siCss },
   { name: "Networking", icon: "network" },
 ];
 
@@ -264,7 +502,7 @@ function EidolonCard({ project }: { project: Project }) {
             src={project.image.src}
             alt={project.image.alt}
             fill
-            sizes="(max-width: 767px) 100vw, 672px"
+            sizes="(max-width: 767px) 100vw, 780px"
             loading="lazy"
             className="eidolon-card-image"
           />
@@ -533,7 +771,7 @@ export default function Home() {
           {
             y: 0,
             duration: 0.7,
-            ease: "power2.out",
+        ease: "none",
             delay: 0.12,
           },
         );
@@ -561,7 +799,7 @@ export default function Home() {
                   ease: "power2.out",
                   scrollTrigger: {
                     trigger: section,
-                    start: "top 82%",
+                    start: "clamp(top 82%)",
                     once: true,
                   },
                 },
@@ -579,7 +817,7 @@ export default function Home() {
                 ease: "power2.out",
                 scrollTrigger: {
                   trigger: section,
-                  start: "top 82%",
+                  start: "clamp(top 82%)",
                   once: true,
                 },
               },
@@ -678,17 +916,6 @@ export default function Home() {
 
   return (
     <main className="home-screen" ref={pageRef}>
-      <div className="dahlia-corners" aria-hidden="true">
-        <Image
-          src="/art/dahlia-clean.png"
-          alt=""
-          width={256}
-          height={247}
-          aria-hidden="true"
-          priority
-          className="dahlia-corner-top"
-        />
-      </div>
       <header className="site-header" ref={headerRef}>
         <span className="dock-slot" aria-hidden="true" ref={slotRef} />
       </header>
@@ -708,14 +935,6 @@ export default function Home() {
               ref={titleLinkRef}
             >
               <span className="hero-title-primary" ref={titleGroupRef}>
-                <Image
-                  src="/art/shakti-icon.png"
-                  alt=""
-                  width={42}
-                  height={42}
-                  className="hero-title-icon"
-                  priority
-                />
                 <span className="hero-title-name">Shakti</span>
               </span>
               <span
@@ -765,7 +984,7 @@ export default function Home() {
         <div className="about-layout section-content">
           <blockquote className="about-quote">
             <p>
-              I wanted to understand how things break, so I could learn how to
+              I wanted to understand <em>how things break</em>, so I could learn how to
               fix them and make them even better.
             </p>
           </blockquote>
@@ -816,17 +1035,9 @@ export default function Home() {
                     width={36}
                     height={36}
                     viewBox="0 0 24 24"
-                    fill="currentColor"
                     aria-hidden="true"
                     focusable="false"
                   />
-                ) : "fallback" in skill.icon ? (
-                  <span
-                    className="skill-icon skill-icon-fallback"
-                    aria-hidden="true"
-                  >
-                    {skill.icon.fallback}
-                  </span>
                 ) : (
                   <svg
                     className="skill-icon"
@@ -858,36 +1069,7 @@ export default function Home() {
       </section>
 
       <footer className="site-footer" id="page-end"></footer>
-      <div className="dahlia-corner-bottom" aria-hidden="true">
-        <Image
-          src="/art/dahlia-clean.png"
-          alt=""
-          width={256}
-          height={247}
-          aria-hidden="true"
-          priority
-          className="dahlia-bottom-flower dahlia-bottom-large"
-        />
-        <Image
-          src="/art/dahlia-clean.png"
-          alt=""
-          width={256}
-          height={247}
-          aria-hidden="true"
-          priority
-          className="dahlia-bottom-flower dahlia-bottom-medium"
-        />
-        <Image
-          src="/art/dahlia-clean.png"
-          alt=""
-          width={256}
-          height={247}
-          aria-hidden="true"
-          priority
-          className="dahlia-bottom-flower dahlia-bottom-small"
-        />
-      </div>
-      <PetalClicks />
+      {/* PetalClicks stays unmounted until the particle system is repurposed. */}
       <ThemeControls />
     </main>
   );
