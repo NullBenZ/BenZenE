@@ -37,7 +37,7 @@ First visits use light mode. The root layout restores a saved dark preference be
 - Theme transitions use a temporary fixed WebGL2 canvas and one full-screen triangle with a domain-warped noise field, radial fibers, four merging droplets, and a pooled edge rim. `INK_CONFIG` in `app/page.tsx` contains INK_DURATION (5s), HERO_MORPH_DURATION (0.8s), FRONT_WOBBLE (0.9), FINGER_STRENGTH (0.18), EDGE_SOFT (0.01), DROPLET_COUNT (4), RESOLUTION_SCALE (0.6), and the conservative FRONT_RANGE. Theme fonts and hero art are decoded before the linear ink animation starts. At full coverage, the existing dark hero image is temporarily moved above the ink and moves directly from a centered portrait frame into `#hero-art-slot` while the ink fades. It is then restored to its original DOM position and styles. Scroll and site click effects unlock after both animations complete. WebGL failure or context loss falls back to a 300ms crossfade; reduced motion uses a 200ms crossfade.
 - The hand/fist cutscene, its timeline, Skip and Escape controls, `PLAY_EVERY_TIME`, preload logic, CSS, and hand/fist assets have been removed. There were no cutscene video files, `<video>` element, or dedicated `public/video` folder in the project.
 - The referenced `ink-bleed-theme-changer` repository has an MIT `LICENSE`; its code was not copied.
-- `components/PetalClicks.tsx` uses the existing canvas simulation for click-triggered ASCII glyphs and pixel fragments. Both themes use gravity, rotation and an incremental pile at the page bottom. Theme changes recolour the sprites. Reduced motion disables both canvases. See HANDOFF.md for tuning.
+- `components/PetalClicks.tsx` uses the existing canvas simulation for click-triggered transparent pixel flowers. Both themes use gravity, rotation and an incremental pile at the page bottom. Sprites retain their original colours in both themes. Rarity weights are in `components/flowers.ts`. Reduced motion disables both canvases. See HANDOFF.md for tuning.
 
 ## 7. Removed or abandoned
 
@@ -56,7 +56,7 @@ Do not bring these back: CHAOS mode and its toggle, the top navigation bar, the 
 
 ## 9. Pending
 
-- Review the transparent cutout before choosing final artwork. The optional particle counter remains off.
+- Review the transparent cutout before choosing final artwork.
 - Confirm contact destinations before wiring actions.
 - Historical end-of-project reminders include revisiting the portfolio year labels and particle counter after the new direction is approved.
 - Before publishing: compress images (the cutout is about 2.2 MiB); verify/finalize the existing page title, description, and `app/favicon.ico`, and add a share image; check that no `.env` files or API keys are in the repository; deploy and test on a real phone.

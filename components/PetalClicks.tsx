@@ -1,23 +1,10 @@
 "use client";
 
-import gsap from "gsap";
+import { chooseFlower, flowerTiers, spritePath } from "./flowers";
 import { useEffect, useRef, useState } from "react";
 
 // Particle tuning. Distances are CSS pixels, durations are ms, angles are radians.
-// The two sprite colours come from the active CSS theme.
-const GLYPHS = ["#", "@", "%", "&", "*", "+", "/", "0", "1"];
-const PIXELS = [
-  [3, 3],
-  [4, 4],
-  [6, 3],
-  [3, 5],
-  [7, 2],
-];
-const GLYPH_SIZE = 15;
-const GLYPH_FONT = `bold ${GLYPH_SIZE}px monospace`;
-const GLYPH_SHARE = 0.45;
-const ACCENT_CHANCE = 0.15;
-const COLOR_TOKENS = ["--text", "--accent"];
+const FLOWER_SIZE = 22;
 const PHONE_WIDTH = 640;
 const DESKTOP = { burst: 5, maxAlive: 80, pileHeight: 40 };
 const PHONE = { burst: 3, maxAlive: 42, pileHeight: 32 };
@@ -42,9 +29,7 @@ const PILE_STEP = 2;
 const PILE_BASE_INSET = 0;
 const PAGE_END_SNAP_DISTANCE = 72;
 const LANDING_TILT = 0.3;
-const PILE_OPACITY = 0.85;
 const LANDINGS_PER_FRAME = 6;
-const SHOW_PETAL_COUNTER = false;
 
 // Reduce density after sustained slow frames, then recover at the same rate.
 const FRAME_WEIGHT = 0.1;
@@ -54,16 +39,11 @@ const QUALITY_SCALE = 0.6;
 const MAX_DELTA_MS = 48;
 const MAX_DPR = 2;
 const WIDE_WIDTH = 1600;
-const SPRITES_PER_CHUNK = 12;
 const RESIZE_DELAY = 150;
 
-const SHAPES = [...GLYPHS, ...PIXELS];
-type Shape = (typeof SHAPES)[number];
-const SPRITE_COUNT = SHAPES.length * COLOR_TOKENS.length;
-
-type FallingFragment = {
+type FallingFlower = {
   x: number;
-  // Vertical position in document coordinates so every fragment falls to the
+  // Vertical position in document coordinates so every flower falls to the
   // page's actual bottom even when it was clicked far above it.
   y: number;
   vx: number;
@@ -75,16 +55,14 @@ type FallingFragment = {
   rotation: number;
   spin: number;
   length: number;
-  shape: Shape;
-  colorStep: number;
+  sprite: HTMLImageElement;
 };
 
-type StoredFragment = {
+type StoredFlower = {
   x: number;
   y: number;
   rotation: number;
-  shape: Shape;
-  colorStep: number;
+  sprite: HTMLImageElement;
   size: number;
 };
 
@@ -92,51 +70,22 @@ function randomBetween(min: number, max: number) {
   return min + Math.random() * (max - min);
 }
 
-function choose<T>(items: T[]) {
-  return items[Math.floor(Math.random() * items.length)];
-}
-
-function createSprite(shape: Shape, color: string, dpr: number) {
-  const canvas = document.createElement("canvas");
-  const [width, height] =
-    typeof shape === "string" ? [GLYPH_SIZE, GLYPH_SIZE] : shape;
-  canvas.width = Math.round(width * dpr);
-  canvas.height = Math.round(height * dpr);
-  const context = canvas.getContext("2d");
-  if (!context) return canvas;
-  context.fillStyle = color;
-  if (typeof shape === "string") {
-    context.scale(dpr, dpr);
-    context.font = GLYPH_FONT;
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillText(shape, GLYPH_SIZE / 2, GLYPH_SIZE / 2);
-  } else {
-    context.fillRect(0, 0, canvas.width, canvas.height);
-  }
-  return canvas;
-}
-
-function drawFragment(
+function drawFlower(
   context: CanvasRenderingContext2D,
   x: number,
   y: number,
   rotation: number,
-  shape: Shape,
-  colorStep: number,
-  sprites: Map<string, HTMLCanvasElement>,
+  sprite: HTMLImageElement,
   dpr: number,
-  opacity = 1,
 ) {
-  const sprite = sprites.get(`${shape}:${colorStep}`);
-  if (!sprite) return;
+  const scale =
+    FLOWER_SIZE / Math.max(sprite.naturalWidth, sprite.naturalHeight);
+  const width = Math.round(sprite.naturalWidth * scale);
+  const height = Math.round(sprite.naturalHeight * scale);
   context.save();
-  context.globalAlpha = opacity;
-  context.imageSmoothingEnabled = typeof shape === "string";
+  context.imageSmoothingEnabled = false;
   context.translate(Math.round(x * dpr) / dpr, Math.round(y * dpr) / dpr);
   context.rotate(rotation);
-  const [width, height] =
-    typeof shape === "string" ? [GLYPH_SIZE, GLYPH_SIZE] : shape;
   context.drawImage(sprite, -width / 2, -height / 2, width, height);
   context.restore();
 }
@@ -144,18 +93,7 @@ function drawFragment(
 export default function PetalClicks() {
   const airCanvasRef = useRef<HTMLCanvasElement>(null);
   const pileCanvasRef = useRef<HTMLCanvasElement>(null);
-  const noteRef = useRef<HTMLParagraphElement>(null);
-  const countTextRef = useRef<HTMLSpanElement>(null);
-  const fragmentWordRef = useRef<HTMLSpanElement>(null);
-  const displayedCountRef = useRef(0);
-  const spawnedCountRef = useRef(0);
-  const counterVisibleRef = useRef(false);
-  const noteTweenRef = useRef<gsap.core.Tween | null>(null);
-  const countTweenRef = useRef<gsap.core.Tween | null>(null);
   const [reducedMotion, setReducedMotion] = useState(true);
-  const [spawnedCount, setSpawnedCount] = useState(0);
-  const [atBottom, setAtBottom] = useState(false);
-
   useEffect(() => {
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const syncPreference = () => setReducedMotion(motionQuery.matches);
@@ -173,10 +111,10 @@ export default function PetalClicks() {
     const pileContext = pileCanvas?.getContext("2d");
     if (!airCanvas || !pileCanvas || !airContext || !pileContext) return;
 
-    const falling: FallingFragment[] = [];
-    const landed: StoredFragment[] = [];
-    const pileDrawQueue: StoredFragment[] = [];
-    const sprites = new Map<string, HTMLCanvasElement>();
+    const falling: FallingFlower[] = [];
+    const landed: StoredFlower[] = [];
+    const pileDrawQueue: StoredFlower[] = [];
+    const sprites = new Map<string, HTMLImageElement>();
     const pendingBursts: Array<{ x: number; y: number }> = [];
     let pileHeights: number[] = [];
     let width = 0;
@@ -194,11 +132,7 @@ export default function PetalClicks() {
     let tabVisible = !document.hidden;
     let disposed = false;
     let spritesReady = false;
-    let pendingSpriteRebuild = false;
-    let idleHandle: number | ReturnType<typeof setTimeout> | null = null;
-    let usingIdleCallback = false;
     let reducedQuality = false;
-    let colors: string[] = [];
     let settings = DESKTOP;
     let smoothedFrameMs = 0;
     let slowFrameDuration = 0;
@@ -209,13 +143,6 @@ export default function PetalClicks() {
       width: number;
       height: number;
     }> = [];
-
-    const readThemeColors = () => {
-      const styles = getComputedStyle(document.documentElement);
-      colors = COLOR_TOKENS.map((token) =>
-        styles.getPropertyValue(token).trim(),
-      );
-    };
 
     const positionPileAtDocumentBottom = () => {
       const viewportBottom = window.scrollY + window.innerHeight;
@@ -231,17 +158,14 @@ export default function PetalClicks() {
       const canvasWidth = pileCanvas.width / dpr;
       pileContext.setTransform(dpr, 0, 0, dpr, 0, 0);
       pileContext.clearRect(0, 0, canvasWidth, pileCanvasHeight);
-      landed.forEach((fragment) => {
-        drawFragment(
+      landed.forEach((flower) => {
+        drawFlower(
           pileContext,
-          fragment.x,
-          fragment.y,
-          fragment.rotation,
-          fragment.shape,
-          fragment.colorStep,
-          sprites,
+          flower.x,
+          flower.y,
+          flower.rotation,
+          flower.sprite,
           dpr,
-          PILE_OPACITY,
         );
       });
     };
@@ -250,13 +174,13 @@ export default function PetalClicks() {
       const columns = Math.ceil(width / PILE_COLUMN_WIDTH);
       pileHeights = Array.from({ length: columns }, () => 0);
       const baseline = pileCanvasHeight - PILE_BASE_INSET;
-      landed.forEach((fragment) => {
-        const centerColumn = Math.floor(fragment.x / PILE_COLUMN_WIDTH);
-        const heightAtFragment = Math.max(
+      landed.forEach((flower) => {
+        const centerColumn = Math.floor(flower.x / PILE_COLUMN_WIDTH);
+        const heightAtFlower = Math.max(
           0,
           Math.min(
             maxPileHeight,
-            baseline - fragment.y - fragment.size / 2 + PILE_STEP,
+            baseline - flower.y - flower.size / 2 + PILE_STEP,
           ),
         );
         [-1, 0, 1].forEach((offset) => {
@@ -264,7 +188,7 @@ export default function PetalClicks() {
           if (column < 0 || column >= pileHeights.length) return;
           pileHeights[column] = Math.max(
             pileHeights[column],
-            heightAtFragment * (offset === 0 ? 1 : 0.5),
+            heightAtFlower * (offset === 0 ? 1 : 0.5),
           );
         });
       });
@@ -285,24 +209,7 @@ export default function PetalClicks() {
           window.devicePixelRatio || 1,
         ),
       );
-      if (nextDpr !== dpr) {
-        dpr = nextDpr;
-        if (falling.length) {
-          pendingSpriteRebuild = true;
-        } else {
-          if (idleHandle !== null) {
-            if (usingIdleCallback)
-              window.cancelIdleCallback(idleHandle as number);
-            else
-              globalThis.clearTimeout(
-                idleHandle as ReturnType<typeof setTimeout>,
-              );
-            idleHandle = null;
-          }
-          sprites.clear();
-          spritesReady = false;
-        }
-      }
+      dpr = nextDpr;
       pageRootBottom = pageRoot.getBoundingClientRect().bottom + window.scrollY;
       positionPileAtDocumentBottom();
 
@@ -318,31 +225,29 @@ export default function PetalClicks() {
       pileCanvas.style.width = `${width}px`;
       pileCanvas.style.height = `${pileCanvasHeight}px`;
       pileCanvas.style.setProperty("--petal-pile-height", `${maxPileHeight}px`);
-      landed.forEach((fragment) => {
-        fragment.x *= width / previousWidth;
-        fragment.y += pileCanvasHeight - previousPileCanvasHeight;
+      landed.forEach((flower) => {
+        flower.x *= width / previousWidth;
+        flower.y += pileCanvasHeight - previousPileCanvasHeight;
       });
       rebuildHeightMap();
       drawStoredPile();
       pileDrawQueue.length = 0;
-      if (!spritesReady && !falling.length) scheduleSpriteChunk();
     };
 
     const storeLanding = (
       x: number,
       length: number,
-      source: FallingFragment,
+      source: FallingFlower,
       column: number,
     ) => {
       const baseY = pileCanvasHeight - PILE_BASE_INSET;
       const currentHeight = Math.min(maxPileHeight, pileHeights[column] ?? 0);
       const landY = Math.max(length / 2, baseY - currentHeight - length / 2);
-      const stored: StoredFragment = {
+      const stored: StoredFlower = {
         x,
         y: landY,
         rotation: randomBetween(-LANDING_TILT, LANDING_TILT),
-        shape: source.shape,
-        colorStep: source.colorStep,
+        sprite: source.sprite,
         size: length,
       };
 
@@ -377,53 +282,6 @@ export default function PetalClicks() {
       frame = window.requestAnimationFrame(tick);
     };
 
-    const scheduleSpriteChunk = () => {
-      if (disposed || spritesReady || idleHandle !== null) return;
-      if ("requestIdleCallback" in window) {
-        usingIdleCallback = true;
-        idleHandle = window.requestIdleCallback(
-          (deadline) => {
-            idleHandle = null;
-            buildSpriteChunk(deadline);
-          },
-          { timeout: 500 },
-        );
-      } else {
-        usingIdleCallback = false;
-        idleHandle = globalThis.setTimeout(() => {
-          idleHandle = null;
-          buildSpriteChunk({
-            timeRemaining: () => 8,
-            didTimeout: true,
-          } as IdleDeadline);
-        }, 16);
-      }
-    };
-
-    const buildSpriteChunk = (deadline?: IdleDeadline) => {
-      if (disposed || spritesReady) return;
-      let built = 0;
-      while (
-        built < SPRITES_PER_CHUNK &&
-        sprites.size < SPRITE_COUNT &&
-        (!deadline || deadline.timeRemaining() > 2 || deadline.didTimeout)
-      ) {
-        const index = sprites.size;
-        const shape = SHAPES[Math.floor(index / colors.length)];
-        const colorStep = index % colors.length;
-        sprites.set(
-          `${shape}:${colorStep}`,
-          createSprite(shape, colors[colorStep], dpr),
-        );
-        built += 1;
-      }
-      if (sprites.size >= SPRITE_COUNT) {
-        spritesReady = true;
-        if (landed.length) drawStoredPile();
-        pendingBursts.splice(0).forEach(({ x, y }) => spawnBurst(x, y));
-      } else scheduleSpriteChunk();
-    };
-
     const spawnBurst = (x: number, y: number) => {
       const scale = reducedQuality ? QUALITY_SCALE : 1;
       const amount = Math.max(1, Math.floor(settings.burst * scale));
@@ -432,11 +290,11 @@ export default function PetalClicks() {
         amount,
         Math.max(0, aliveLimit - falling.length),
       );
-      const glyphCount = Math.round(spawnCount * GLYPH_SHARE);
       for (let index = 0; index < spawnCount; index += 1) {
         const direction = randomBetween(0, Math.PI * 2);
         const speed = randomBetween(...SPEED);
-        const shape = index < glyphCount ? choose(GLYPHS) : choose(PIXELS);
+        const sprite = sprites.get(chooseFlower());
+        if (!sprite) continue;
         falling.push({
           x,
           y: y + window.scrollY,
@@ -448,13 +306,10 @@ export default function PetalClicks() {
           phase: randomBetween(0, Math.PI * 2),
           rotation: randomBetween(-MAX_TILT, MAX_TILT),
           spin: randomBetween(-MAX_SPIN, MAX_SPIN),
-          length: typeof shape === "string" ? GLYPH_SIZE : Math.max(...shape),
-          shape,
-          colorStep: Math.random() < ACCENT_CHANCE ? 1 : 0,
+          length: FLOWER_SIZE,
+          sprite,
         });
       }
-      spawnedCountRef.current += spawnCount;
-      if (SHOW_PETAL_COUNTER) setSpawnedCount(spawnedCountRef.current);
       scheduleFrame();
     };
 
@@ -502,30 +357,27 @@ export default function PetalClicks() {
       previousAirBounds = [];
 
       for (let index = falling.length - 1; index >= 0; index -= 1) {
-        const fragment = falling[index];
-        fragment.age += seconds;
-        fragment.vx *= DRAG_PER_FRAME ** frameFactor;
-        fragment.vy = Math.min(
+        const flower = falling[index];
+        flower.age += seconds;
+        flower.vx *= DRAG_PER_FRAME ** frameFactor;
+        flower.vy = Math.min(
           TERMINAL_FALL_PER_FRAME,
-          fragment.vy * DRAG_PER_FRAME ** frameFactor +
+          flower.vy * DRAG_PER_FRAME ** frameFactor +
             GRAVITY_PER_FRAME * frameFactor,
         );
-        fragment.x += fragment.vx * frameFactor;
-        fragment.y += fragment.vy * frameFactor;
-        fragment.rotation += fragment.spin * frameFactor;
+        flower.x += flower.vx * frameFactor;
+        flower.y += flower.vy * frameFactor;
+        flower.rotation += flower.spin * frameFactor;
 
-        if (
-          fragment.x < -fragment.length ||
-          fragment.x > width + fragment.length
-        ) {
+        if (flower.x < -flower.length || flower.x > width + flower.length) {
           falling.splice(index, 1);
           continue;
         }
 
         const sway =
-          Math.sin(fragment.age * fragment.swayFrequency + fragment.phase) *
-          fragment.swayAmplitude;
-        const drawX = fragment.x + sway;
+          Math.sin(flower.age * flower.swayFrequency + flower.phase) *
+          flower.swayAmplitude;
+        const drawX = flower.x + sway;
         const column = Math.max(
           0,
           Math.min(
@@ -535,29 +387,27 @@ export default function PetalClicks() {
         );
         const pileHeight = Math.min(maxPileHeight, pileHeights[column] ?? 0);
         const pileTop = pageBottom - PILE_BASE_INSET - pileHeight;
-        if (fragment.y + fragment.length / 2 >= pileTop) {
-          storeLanding(drawX, fragment.length, fragment, column);
+        if (flower.y + flower.length / 2 >= pileTop) {
+          storeLanding(drawX, flower.length, flower, column);
           falling.splice(index, 1);
           continue;
         }
 
-        const screenY = fragment.y - window.scrollY;
-        if (screenY < -fragment.length || screenY > height + fragment.length)
+        const screenY = flower.y - window.scrollY;
+        if (screenY < -flower.length || screenY > height + flower.length)
           continue;
-        drawFragment(
+        drawFlower(
           airContext,
           drawX,
           screenY,
-          fragment.rotation,
-          fragment.shape,
-          fragment.colorStep,
-          sprites,
+          flower.rotation,
+          flower.sprite,
           dpr,
         );
-        const extent = fragment.length * 0.8 + 2;
+        const extent = flower.length * 0.8 + 2;
         const bounds = {
           x: Math.max(0, drawX - extent),
-          y: Math.max(0, fragment.y - window.scrollY - extent),
+          y: Math.max(0, flower.y - window.scrollY - extent),
           width: Math.min(width, extent * 2),
           height: Math.min(height, extent * 2),
         };
@@ -569,30 +419,21 @@ export default function PetalClicks() {
         count < LANDINGS_PER_FRAME && pileDrawQueue.length;
         count += 1
       ) {
-        const fragment = pileDrawQueue.shift();
-        if (!fragment) break;
-        drawFragment(
+        const flower = pileDrawQueue.shift();
+        if (!flower) break;
+        drawFlower(
           pileContext,
-          fragment.x,
-          fragment.y,
-          fragment.rotation,
-          fragment.shape,
-          fragment.colorStep,
-          sprites,
+          flower.x,
+          flower.y,
+          flower.rotation,
+          flower.sprite,
           dpr,
-          PILE_OPACITY,
         );
       }
 
       if (falling.length || pileDrawQueue.length) scheduleFrame();
       else {
         lastFrame = 0;
-        if (pendingSpriteRebuild) {
-          pendingSpriteRebuild = false;
-          sprites.clear();
-          spritesReady = false;
-          scheduleSpriteChunk();
-        }
       }
     };
 
@@ -625,20 +466,23 @@ export default function PetalClicks() {
       pageRootBottom = pageRoot.getBoundingClientRect().bottom + window.scrollY;
       positionPileAtDocumentBottom();
     };
-    readThemeColors();
-    const themeObserver = new MutationObserver(() => {
-      readThemeColors();
-      pendingBursts.length = 0;
-      pileDrawQueue.length = 0;
-      sprites.clear();
-      spritesReady = false;
-      airContext.clearRect(0, 0, width, height);
-      pileContext.clearRect(0, 0, width, pileCanvasHeight);
-      scheduleSpriteChunk();
-    });
-    themeObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
+    // Decode the small transparent PNGs once. Both themes share the same images.
+    const loadSprite = async (name: string) => {
+      const image = new Image();
+      image.src = spritePath(name);
+      try {
+        await image.decode();
+        if (!disposed) sprites.set(name, image);
+      } catch {
+        console.warn("Could not load flower sprite", name);
+      }
+    };
+    void Promise.all(
+      flowerTiers.flatMap(({ flowers }) => flowers.map(loadSprite)),
+    ).then(() => {
+      if (disposed) return;
+      spritesReady = true;
+      pendingBursts.splice(0).forEach(({ x, y }) => spawnBurst(x, y));
     });
     const pageSizeObserver = new ResizeObserver(updatePageGeometry);
     pageSizeObserver.observe(document.body);
@@ -653,111 +497,17 @@ export default function PetalClicks() {
     return () => {
       disposed = true;
       if (frame) window.cancelAnimationFrame(frame);
-      if (idleHandle !== null) {
-        if (usingIdleCallback) window.cancelIdleCallback(idleHandle as number);
-        else
-          globalThis.clearTimeout(idleHandle as ReturnType<typeof setTimeout>);
-      }
       if (resizeTimer) clearTimeout(resizeTimer);
       document.removeEventListener("click", onDocumentClick);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll);
       pageSizeObserver.disconnect();
-      themeObserver.disconnect();
       falling.length = 0;
       landed.length = 0;
       pileDrawQueue.length = 0;
       sprites.clear();
       pendingBursts.length = 0;
-    };
-  }, [reducedMotion]);
-
-  useEffect(() => {
-    if (!SHOW_PETAL_COUNTER) return;
-    const note = noteRef.current;
-    const countText = countTextRef.current;
-    const fragmentWord = fragmentWordRef.current;
-    if (!note || !countText || !fragmentWord) return;
-
-    const countValue = { value: displayedCountRef.current };
-
-    const setVisibility = () => {
-      const shouldShow = !reducedMotion && atBottom && spawnedCount > 0;
-      noteTweenRef.current?.kill();
-      countTweenRef.current?.kill();
-
-      if (!shouldShow) {
-        const wasVisible = counterVisibleRef.current;
-        counterVisibleRef.current = false;
-        displayedCountRef.current = 0;
-        countText.textContent = "0";
-        if (wasVisible) {
-          noteTweenRef.current = gsap.to(note, {
-            autoAlpha: 0,
-            y: 8,
-            duration: 0.24,
-            ease: "power1.out",
-          });
-        } else {
-          gsap.set(note, { autoAlpha: 0, y: 8 });
-        }
-        return;
-      }
-
-      if (!counterVisibleRef.current) {
-        displayedCountRef.current = 0;
-        countText.textContent = "0";
-        counterVisibleRef.current = true;
-        noteTweenRef.current = gsap.to(note, {
-          autoAlpha: 1,
-          y: 0,
-          duration: 0.28,
-          ease: "power2.out",
-        });
-      }
-      countValue.value = displayedCountRef.current;
-      countTweenRef.current = gsap.to(countValue, {
-        value: spawnedCount,
-        duration: 1,
-        ease: "power1.out",
-        onUpdate: () => {
-          displayedCountRef.current = Math.round(countValue.value);
-          countText.textContent = String(displayedCountRef.current);
-          fragmentWord.textContent =
-            displayedCountRef.current === 1 ? "fragment" : "fragments";
-        },
-      });
-    };
-
-    setVisibility();
-    return () => {
-      noteTweenRef.current?.kill();
-      countTweenRef.current?.kill();
-    };
-  }, [atBottom, reducedMotion, spawnedCount]);
-
-  useEffect(() => {
-    if (!SHOW_PETAL_COUNTER) return;
-    if (reducedMotion) return;
-    let frame = 0;
-    const checkBottom = () => {
-      frame = 0;
-      const distanceToEnd =
-        document.documentElement.scrollHeight -
-        (window.scrollY + window.innerHeight);
-      setAtBottom(distanceToEnd <= 120);
-    };
-    const onScroll = () => {
-      if (!frame) frame = window.requestAnimationFrame(checkBottom);
-    };
-    checkBottom();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    return () => {
-      if (frame) window.cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
     };
   }, [reducedMotion]);
 
@@ -775,13 +525,6 @@ export default function PetalClicks() {
         className="petal-clicks-air"
         aria-hidden="true"
       />
-      {SHOW_PETAL_COUNTER && spawnedCount > 0 && (
-        <p className="petal-clicks-counter" ref={noteRef}>
-          You made <span ref={countTextRef}>0</span>{" "}
-          <span ref={fragmentWordRef}>fragments</span> fall during your journey
-          through this site.
-        </p>
-      )}
     </>
   );
 }

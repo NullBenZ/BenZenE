@@ -79,6 +79,7 @@ body {
 
 .petal-clicks-pile,
 .petal-clicks-air {
+  image-rendering: pixelated;
   position: fixed;
   left: 0;
   display: block;
@@ -143,27 +144,6 @@ body {
   height: 100svh;
 }
 
-.petal-clicks-counter {
-  position: fixed;
-  z-index: 11;
-  right: clamp(12px, 1.67vw, 24px);
-  bottom: 56px;
-  width: max-content;
-  max-width: min(420px, calc(100vw - 32px));
-  margin: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: var(--paper);
-  color: var(--secondary);
-  font-family: var(--font-mono), monospace;
-  font-size: var(--size-label);
-  line-height: 1.4;
-  text-align: right;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-}
 
 a,
 button {

@@ -14,10 +14,11 @@ See [the project brief](PROJECT_BRIEF.md) for the Digital Manga × ASCII directi
 
 The constants at the top of `components/PetalClicks.tsx` control the existing two-canvas renderer. No other animation loop is required.
 
-- Edit `GLYPHS`, `GLYPH_SIZE` and the width/height pairs in `PIXELS` for sprite shapes in CSS pixels. `GLYPH_SHARE` rounds to a count per burst. Each sprite has an independent `ACCENT_CHANCE` of 15%. `COLOR_TOKENS` reads the primary text and accent variables in `app/globals.css`.
+- `components/flowers.ts` defines rarity percentages, equal-probability flower names within each tier and the PNG path. Every spawn draws a tier and a flower independently. Keep Wither Rose alone at 0.5% and total weights at 100. See `public/flowers/SOURCES.md` for provenance and licensing limits.
+- `FLOWER_SIZE` controls the longest sprite dimension. Both canvases use nearest-neighbour sampling and retain sprite colours across themes.
 - `DESKTOP` and `PHONE` set burst size (5 and 3), active limits (80 and 42) and pile height (40 and 32 px). `PHONE_WIDTH` sets the breakpoint. `CLICK_INTERVAL` throttles clicks in milliseconds.
 - Tune speed, lift, drag, gravity, terminal velocity, sway, tilt and spin in the motion block. Velocity and spin are per 60 Hz frame. Sway frequency uses radians per second.
-- Pile columns and increments control accumulation. The landing queue draws at most six sprites per frame. Cached entries are capped at 500. The quality block sets frame timing, adaptive scaling, DPR and sprite creation budgets. Reduced motion unmounts the canvases. The old optional counter is disabled.
+- Pile columns and increments control accumulation. The landing queue draws at most six sprites per frame. Cached entries are capped at 500. The quality block sets frame timing, adaptive scaling, and DPR. Reduced motion unmounts the canvases. There is no counter.
 
 ## Verification
 
