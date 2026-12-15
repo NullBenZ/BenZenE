@@ -1,5 +1,6 @@
 "use client";
 
+import PetalClicks from "../components/PetalClicks";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -416,7 +417,7 @@ function ThemeControls() {
                 height: startHeight,
                 maxWidth: "none",
                 maxHeight: "none",
-                // Keep the opaque moving artwork beneath page content so its
+                // Keep the moving artwork beneath page content so its
                 // 800ms travel cannot mask the website after the ink is gone.
                 zIndex: 1,
                 objectFit: "contain",
@@ -953,7 +954,7 @@ export default function Home() {
 
         <figure className="city-art" id="hero-art-slot" aria-hidden="true">
           <Image
-            src="/art/shakti-hero.png"
+            src="/art/shakti-cutout.png"
             alt=""
             fill
             priority
@@ -962,7 +963,7 @@ export default function Home() {
             unoptimized
           />
           <Image
-            src="/art/dark/luffy.png"
+            src="/art/shakti-cutout.png"
             alt=""
             fill
             priority
@@ -1069,7 +1070,7 @@ export default function Home() {
       </section>
 
       <footer className="site-footer" id="page-end"></footer>
-      {/* PetalClicks stays unmounted until the particle system is repurposed. */}
+      <PetalClicks />
       <ThemeControls />
     </main>
   );

@@ -14,12 +14,7 @@
   --rule: color-mix(in srgb, var(--text) 48%, var(--theme-bg));
   --rule-strong: color-mix(in srgb, var(--text) 60%, var(--theme-bg));
   --rule-dock: var(--rule);
-  /* Dormant sprite settings for PetalClicks. */
-  --petal-palette: #7a1730, #8e2419, #a63a4a, #b34a66, #c77088, #d9a08a;
-  --petal-shade-light: rgb(255 235 239 / 13%);
-  --petal-shade-mid: rgb(35 0 12 / 0%);
-  --petal-shade-dark: rgb(24 0 8 / 28%);
-  --petal-fold: #180008;
+  --halftone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Ccircle cx='3' cy='3' r='1' fill='%23777777'/%3E%3C/svg%3E");
   --eidolon-surface: var(--secondary);
   --paper: var(--theme-bg);
   --ink: var(--text);
@@ -47,11 +42,6 @@ html[data-theme="dark"] {
   --secondary: var(--text);
   --accent: #5279d5;
   --eidolon-surface: var(--surface);
-  --petal-palette: #f0453a, #ff6a3d, #d1262b, #ffb36b;
-  --petal-shade-light: rgb(255 255 255 / 10%);
-  --petal-shade-mid: rgb(10 8 8 / 0%);
-  --petal-shade-dark: rgb(10 8 8 / 24%);
-  --petal-fold: #0a0808;
 }
 
 @theme inline {
@@ -97,9 +87,6 @@ body {
   border: 0;
   pointer-events: none;
 }
-
-.petal-clicks-pile { visibility: visible; }
-html[data-theme="dark"] .petal-clicks-pile { visibility: hidden; }
 
 .theme-toggle {
   position: fixed;
@@ -150,7 +137,7 @@ html[data-theme="dark"] .petal-clicks-pile { visibility: hidden; }
 }
 
 .petal-clicks-air {
-  z-index: 2;
+  z-index: 5;
   top: 0;
   height: 100vh;
   height: 100svh;
@@ -373,6 +360,18 @@ h4 {
   overflow: visible;
 }
 
+.city-art::before {
+  content: "";
+  position: absolute;
+  left: -4%;
+  bottom: 1%;
+  width: 60%;
+  height: 24%;
+  background-image: var(--halftone);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
 .hero-art-image {
   object-fit: contain;
   object-position: center;
@@ -528,7 +527,28 @@ h4 {
 }
 
 .eidolon-project-card-column {
+  position: relative;
   min-width: 0;
+}
+
+.eidolon-project-card-column::before,
+.eidolon-project-card-column::after {
+  content: "";
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border: solid var(--text);
+  pointer-events: none;
+}
+
+.eidolon-project-card-column::before {
+  inset: -6px auto auto -6px;
+  border-width: 2px 0 0 2px;
+}
+
+.eidolon-project-card-column::after {
+  inset: auto -6px -6px auto;
+  border-width: 0 2px 2px 0;
 }
 
 .eidolon-card-title-line {

@@ -8,8 +8,16 @@ See [the project brief](PROJECT_BRIEF.md) for the Digital Manga × ASCII directi
 - `app/page.tsx` contains the theme control, WebGL2 ink spread, title docking, staggered skill reveal and section reveals. The control observes the root theme for its accessible state. The ink and crossfade paths share one preference update. Reveal start positions are clamped so the last heading can appear above the short footer.
 - The same page contains the About copy, Eidolon data, screenshot and repository link, the ten existing skills with Simple Icons and Lucide Network, and the heading-only Contact section. The project link opens https://github.com/nullbenz/eidolon in a new tab.
 - `app/globals.css` defines shared responsive layouts and typography, theme variables and interaction states. Both themes have a circular toggle. The artwork has no gradient mask. Old flower assets are unused.
-- `public/art/shakti-hero.png` and `public/art/dark/luffy.png` are identical original files. Keep the separate image nodes for the current ink reveal. The real project screenshot is `public/art/eidolon-cli.png`.
-- `components/PetalClicks.tsx` is unmounted. Preserve its sprite generation, adaptive quality, physics and pile code. Historical measurements below describe the previous active system.
+- The two hero image nodes both load `public/art/shakti-cutout.png` for the ink reveal. The earlier generated PNG was copied unchanged. The original backups remain at `public/art/shakti-hero.png` and `public/art/dark/luffy.png`. The project screenshot remains `public/art/eidolon-cli.png`. Local halftone and corner rules are in `app/globals.css`.
+
+## Tuning the click effect
+
+The constants at the top of `components/PetalClicks.tsx` control the existing two-canvas renderer. No other animation loop is required.
+
+- Edit `GLYPHS`, `GLYPH_SIZE` and the width/height pairs in `PIXELS` for sprite shapes in CSS pixels. `GLYPH_SHARE` rounds to a count per burst. Each sprite has an independent `ACCENT_CHANCE` of 15%. `COLOR_TOKENS` reads the primary text and accent variables in `app/globals.css`.
+- `DESKTOP` and `PHONE` set burst size (5 and 3), active limits (80 and 42) and pile height (40 and 32 px). `PHONE_WIDTH` sets the breakpoint. `CLICK_INTERVAL` throttles clicks in milliseconds.
+- Tune speed, lift, drag, gravity, terminal velocity, sway, tilt and spin in the motion block. Velocity and spin are per 60 Hz frame. Sway frequency uses radians per second.
+- Pile columns and increments control accumulation. The landing queue draws at most six sprites per frame. Cached entries are capped at 500. The quality block sets frame timing, adaptive scaling, DPR and sprite creation budgets. Reduced motion unmounts the canvases. The old optional counter is disabled.
 
 ## Verification
 
