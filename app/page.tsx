@@ -5,20 +5,15 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Image from "next/image";
-import { Network } from "lucide-react";
+import Inventory from "../components/Inventory";
+import { Garden, ScrollStory } from "../components/story/ScrollStory";
 import {
-  siC,
-  siCplusplus,
-  siCss,
-  siGit,
-  siHtml5,
-  siJavascript,
-  siLinux,
-  siPython,
-  siRust,
-  type SimpleIcon,
-} from "simple-icons";
-import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+} from "react";
 
 const INK_CONFIG = {
   INK_DURATION: 5, // Seconds for the ink front to reach every corner.
@@ -128,15 +123,11 @@ const projects: Project[] = [
   },
 ];
 
-type Skill = {
-  name: string;
-  icon: SimpleIcon | "network";
-  learning?: boolean;
-};
-
 function subscribeToTheme(notify: () => void) {
   const observer = new MutationObserver(notify);
-  observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  observer.observe(document.documentElement, {
+    attributeFilter: ["data-theme"],
+  });
   return () => observer.disconnect();
 }
 
@@ -160,38 +151,56 @@ function ThemeControls() {
 
   useEffect(() => {
     const root = document.documentElement;
-    const bodyFont = getComputedStyle(root).getPropertyValue("--font-body-family").trim();
-    const monoFont = getComputedStyle(root).getPropertyValue("--font-mono-family").trim();
+    const bodyFont = getComputedStyle(root)
+      .getPropertyValue("--font-body-family")
+      .trim();
+    const monoFont = getComputedStyle(root)
+      .getPropertyValue("--font-mono-family")
+      .trim();
     const fontsReady = Promise.all([
       document.fonts.load(`400 16px ${bodyFont}`),
       document.fonts.load(`850 16px ${bodyFont}`),
       document.fonts.load(`400 16px ${monoFont}`),
-    ]).then(() => undefined).catch(() => undefined);
+    ])
+      .then(() => undefined)
+      .catch(() => undefined);
     const artReady = [".hero-art-image-light", ".hero-art-image-dark"]
       .map((selector) => document.querySelector<HTMLImageElement>(selector))
       .filter((image): image is HTMLImageElement => Boolean(image))
       .map((image) => image.decode().catch(() => undefined));
-    themeAssetsReadyRef.current = Promise.all([fontsReady, ...artReady]).then(() => undefined);
+    themeAssetsReadyRef.current = Promise.all([fontsReady, ...artReady]).then(
+      () => undefined,
+    );
   }, []);
 
   const switchTheme = (event: MouseEvent<HTMLButtonElement>) => {
     if (transitioning) return;
-    const darkArt = document.querySelector<HTMLImageElement>(".hero-art-image-dark");
+    const darkArt = document.querySelector<HTMLImageElement>(
+      ".hero-art-image-dark",
+    );
     const interruptedArtMotion = darkArtMotionRef.current;
     if (interruptedArtMotion) {
       interruptedArtMotion.tween?.kill();
       interruptedArtMotion.parent.insertBefore(
         interruptedArtMotion.image,
-        interruptedArtMotion.nextSibling?.parentNode === interruptedArtMotion.parent
+        interruptedArtMotion.nextSibling?.parentNode ===
+          interruptedArtMotion.parent
           ? interruptedArtMotion.nextSibling
           : null,
       );
-      if (interruptedArtMotion.originalStyle === null) interruptedArtMotion.image.removeAttribute("style");
-      else interruptedArtMotion.image.setAttribute("style", interruptedArtMotion.originalStyle);
+      if (interruptedArtMotion.originalStyle === null)
+        interruptedArtMotion.image.removeAttribute("style");
+      else
+        interruptedArtMotion.image.setAttribute(
+          "style",
+          interruptedArtMotion.originalStyle,
+        );
       darkArtMotionRef.current = null;
     }
     const nextDark = !dark;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     const root = document.documentElement;
     const previousOverflow = root.style.overflow;
     const button = event.currentTarget;
@@ -214,7 +223,6 @@ function ThemeControls() {
     const applyThemeAtFullCover = () => {
       applyTheme();
       root.style.overflow = previousOverflow;
-      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
       // Refresh scroll measurements after the covered page has been revealed.
       window.requestAnimationFrame(() => ScrollTrigger.refresh());
       root.style.overflow = "hidden";
@@ -223,14 +231,15 @@ function ThemeControls() {
       root.style.overflow = previousOverflow;
       delete root.dataset.themeTransitioning;
       setTransitioning(false);
-      window.requestAnimationFrame(() => toggleRef.current?.focus({ preventScroll: true }));
+      window.requestAnimationFrame(() =>
+        toggleRef.current?.focus({ preventScroll: true }),
+      );
     };
     const crossfade = (duration: number) => {
       root.style.setProperty("--theme-fade-duration", `${duration}ms`);
       root.classList.add("theme-crossfade");
       void themeAssetsReadyRef.current.then(() => {
         applyTheme();
-        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
         root.style.overflow = previousOverflow;
         window.setTimeout(() => {
           root.classList.remove("theme-crossfade");
@@ -250,7 +259,11 @@ function ThemeControls() {
     canvas.setAttribute("aria-hidden", "true");
     canvas.style.pointerEvents = "none";
     canvas.style.opacity = "1";
-    const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
+    const gl = canvas.getContext("webgl2", {
+      alpha: true,
+      premultipliedAlpha: true,
+      antialias: false,
+    });
     if (!gl) {
       crossfade(300);
       return;
@@ -261,26 +274,42 @@ function ThemeControls() {
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
       if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-        console.error("Ink shader compilation failed:", gl.getShaderInfoLog(shader));
+        console.error(
+          "Ink shader compilation failed:",
+          gl.getShaderInfoLog(shader),
+        );
         gl.deleteShader(shader);
         return null;
       }
       return shader;
     };
     const vertex = compile(gl.VERTEX_SHADER, INK_VERTEX_SHADER);
-    const fragment = compile(gl.FRAGMENT_SHADER, INK_FRAGMENT_SHADER
-      .replace("__FRONT_WOBBLE__", String(INK_CONFIG.FRONT_WOBBLE))
-      .replace("__FINGER_STRENGTH__", String(INK_CONFIG.FINGER_STRENGTH))
-      .replace("__EDGE_SOFT__", String(INK_CONFIG.EDGE_SOFT))
-      .replaceAll("__FRONT_RANGE__", String(INK_CONFIG.FRONT_RANGE)));
+    const fragment = compile(
+      gl.FRAGMENT_SHADER,
+      INK_FRAGMENT_SHADER.replace(
+        "__FRONT_WOBBLE__",
+        String(INK_CONFIG.FRONT_WOBBLE),
+      )
+        .replace("__FINGER_STRENGTH__", String(INK_CONFIG.FINGER_STRENGTH))
+        .replace("__EDGE_SOFT__", String(INK_CONFIG.EDGE_SOFT))
+        .replaceAll("__FRONT_RANGE__", String(INK_CONFIG.FRONT_RANGE)),
+    );
     const program = gl.createProgram();
     if (vertex && fragment && program) {
       gl.attachShader(program, vertex);
       gl.attachShader(program, fragment);
       gl.linkProgram(program);
     }
-    if (!vertex || !fragment || !program || !gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      console.error("Ink shader program could not be linked:", program ? gl.getProgramInfoLog(program) : "allocation failed");
+    if (
+      !vertex ||
+      !fragment ||
+      !program ||
+      !gl.getProgramParameter(program, gl.LINK_STATUS)
+    ) {
+      console.error(
+        "Ink shader program could not be linked:",
+        program ? gl.getProgramInfoLog(program) : "allocation failed",
+      );
       if (vertex) gl.deleteShader(vertex);
       if (fragment) gl.deleteShader(fragment);
       if (program) gl.deleteProgram(program);
@@ -289,7 +318,9 @@ function ThemeControls() {
     }
     const buffer = gl.createBuffer();
     if (!buffer) {
-      gl.deleteProgram(program); gl.deleteShader(vertex); gl.deleteShader(fragment);
+      gl.deleteProgram(program);
+      gl.deleteShader(vertex);
+      gl.deleteShader(fragment);
       crossfade(300);
       return;
     }
@@ -309,20 +340,35 @@ function ThemeControls() {
     gl.viewport(0, 0, width, height);
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 3, -1, -1, 3]),
+      gl.STATIC_DRAW,
+    );
     const position = gl.getAttribLocation(program, "a_position");
     gl.enableVertexAttribArray(position);
     gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
     const loc = (name: string) => gl.getUniformLocation(program, name);
-    const resLoc = loc("u_res"), originLoc = loc("u_origin"), progressLoc = loc("u_progress");
-    const colorLoc = loc("u_color"), seedLoc = loc("u_seed"), timeLoc = loc("u_time"), dropsLoc = loc("u_droplet_count");
+    const resLoc = loc("u_res"),
+      originLoc = loc("u_origin"),
+      progressLoc = loc("u_progress");
+    const colorLoc = loc("u_color"),
+      seedLoc = loc("u_seed"),
+      timeLoc = loc("u_time"),
+      dropsLoc = loc("u_droplet_count");
     const rgb = (color: string) => {
       const match = color.match(/^#([\da-f]{6})$/i);
       if (!match) return [0, 0, 0];
       const value = Number.parseInt(match[1], 16);
-      return [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
+      return [
+        (value >> 16) / 255,
+        ((value >> 8) & 255) / 255,
+        (value & 255) / 255,
+      ];
     };
-    const targetColor = getComputedStyle(root).getPropertyValue(nextDark ? "--theme-dark-bg" : "--theme-light-bg").trim();
+    const targetColor = getComputedStyle(root)
+      .getPropertyValue(nextDark ? "--theme-dark-bg" : "--theme-light-bg")
+      .trim();
     const color = rgb(targetColor);
     const seed = Math.random() * 1000;
     let raf = 0;
@@ -336,7 +382,10 @@ function ThemeControls() {
       // DOM removal is the reveal. Defer GPU teardown so it cannot hold up
       // the browser's next paint after the completion callback.
       window.requestAnimationFrame(() => {
-        gl.deleteBuffer(buffer); gl.deleteProgram(program); gl.deleteShader(vertex); gl.deleteShader(fragment);
+        gl.deleteBuffer(buffer);
+        gl.deleteProgram(program);
+        gl.deleteShader(vertex);
+        gl.deleteShader(fragment);
         const ext = gl.getExtension("WEBGL_lose_context");
         ext?.loseContext();
       });
@@ -368,7 +417,13 @@ function ThemeControls() {
       startedAt = performance.now();
       const ink = { progress: 0 };
       draw(startedAt, 0);
-      const animate = () => { if (!disposed) raf = requestAnimationFrame((now) => { draw(now, ink.progress); animate(); }); };
+      const animate = () => {
+        if (!disposed)
+          raf = requestAnimationFrame((now) => {
+            draw(now, ink.progress);
+            animate();
+          });
+      };
       animate();
       transitionTween = gsap.to(ink, {
         progress: 1,
@@ -387,14 +442,18 @@ function ThemeControls() {
             if (canvasGone && imageSettled) unlock();
           };
 
-          if (nextDark && darkArt) {
+          if (nextDark && darkArt && window.scrollY < 2) {
             const slot = document.getElementById("hero-art-slot");
             if (slot) {
               const target = slot.getBoundingClientRect();
-              const ratio = darkArt.naturalWidth && darkArt.naturalHeight
-                ? darkArt.naturalWidth / darkArt.naturalHeight
-                : 1085 / 1450;
-              const startWidth = Math.min(window.innerWidth * 0.92, window.innerHeight * 0.78 * ratio);
+              const ratio =
+                darkArt.naturalWidth && darkArt.naturalHeight
+                  ? darkArt.naturalWidth / darkArt.naturalHeight
+                  : 1085 / 1450;
+              const startWidth = Math.min(
+                window.innerWidth * 0.92,
+                window.innerHeight * 0.78 * ratio,
+              );
               const startHeight = startWidth / ratio;
               const originalStyle = darkArt.getAttribute("style");
               const parent = darkArt.parentNode!;
@@ -435,11 +494,15 @@ function ThemeControls() {
                 onComplete: () => {
                   parent.insertBefore(
                     darkArt,
-                    motion.nextSibling?.parentNode === parent ? motion.nextSibling : null,
+                    motion.nextSibling?.parentNode === parent
+                      ? motion.nextSibling
+                      : null,
                   );
-                  if (motion.originalStyle === null) darkArt.removeAttribute("style");
+                  if (motion.originalStyle === null)
+                    darkArt.removeAttribute("style");
                   else darkArt.setAttribute("style", motion.originalStyle);
-                  if (darkArtMotionRef.current === motion) darkArtMotionRef.current = null;
+                  if (darkArtMotionRef.current === motion)
+                    darkArtMotionRef.current = null;
                   imageSettled = true;
                   finish();
                 },
@@ -471,28 +534,23 @@ function ThemeControls() {
         onClick={switchTheme}
         disabled={transitioning}
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          focusable="false"
+        >
           <path d="M12 3a9 9 0 1 0 9 9h-9z" fill="currentColor" />
           <path d="M14 2.2v7.1h7.1A9.1 9.1 0 0 0 14 2.2z" fill="currentColor" />
         </svg>
       </button>
-      <span className="visually-hidden" aria-live="polite" aria-atomic="true">{announcement}</span>
+      <span className="visually-hidden" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </span>
     </>
   );
 }
-
-const skills: Skill[] = [
-  { name: "Git", icon: siGit },
-  { name: "JavaScript", icon: siJavascript },
-  { name: "Python", icon: siPython },
-  { name: "Rust", icon: siRust, learning: true },
-  { name: "C", icon: siC },
-  { name: "C++", icon: siCplusplus },
-  { name: "Linux", icon: siLinux },
-  { name: "HTML", icon: siHtml5 },
-  { name: "CSS", icon: siCss },
-  { name: "Networking", icon: "network" },
-];
 
 function EidolonCard({ project }: { project: Project }) {
   return (
@@ -577,6 +635,7 @@ export default function Home() {
         return;
       }
 
+      let reveals: gsap.Context | undefined;
       let scrollTimeline: gsap.core.Timeline | undefined;
       let reducedScrollTrigger: ScrollTrigger | undefined;
       let copyCollisionTrigger: ScrollTrigger | undefined;
@@ -728,6 +787,7 @@ export default function Home() {
       };
 
       const installAnimations = () => {
+        reveals?.revert();
         scrollTimeline?.scrollTrigger?.kill();
         scrollTimeline?.kill();
         reducedScrollTrigger?.kill();
@@ -766,64 +826,47 @@ export default function Home() {
           return;
         }
 
-        gsap.fromTo(
-          heroIntro,
-          { y: 12 },
-          {
-            y: 0,
-            duration: 0.7,
-        ease: "none",
-            delay: 0.12,
-          },
-        );
-        gsap.fromTo(
-          ".hero-art-image-light",
-          { opacity: 0 },
-          { opacity: 1, duration: 1.2, ease: "sine.out", delay: 0.35 },
-        );
-        gsap.utils
-          .toArray<HTMLElement>(".section-reveal", page)
-          .forEach((section) => {
-            if (section.classList.contains("skills-section")) {
-              const tiles = gsap.utils.toArray<HTMLElement>(
-                ".skill-tile",
-                section,
-              );
+        reveals = gsap.context(() => {
+          gsap.fromTo(
+            heroIntro,
+            { y: 12 },
+            {
+              y: 0,
+              duration: 0.7,
+              ease: "none",
+              delay: 0.12,
+            },
+          );
+          gsap.fromTo(
+            ".hero-art-image-light",
+            { opacity: 0 },
+            {
+              opacity: 1,
+              duration: 1.2,
+              ease: "sine.out",
+              delay: 0.35,
+            },
+          );
+          gsap.utils
+            .toArray<HTMLElement>(".section-reveal", page)
+            .forEach((section) => {
               gsap.fromTo(
-                tiles,
+                section,
                 { opacity: 0, y: 18 },
                 {
                   opacity: 1,
                   y: 0,
-                  duration: 0.7,
-                  stagger: 0.05,
                   ease: "power2.out",
                   scrollTrigger: {
                     trigger: section,
-                    start: "clamp(top 82%)",
-                    once: true,
+                    start: "clamp(top 98%)",
+                    end: "clamp(top 70%)",
+                    scrub: true,
                   },
                 },
               );
-              return;
-            }
-
-            gsap.fromTo(
-              section,
-              { opacity: 0, y: 18 },
-              {
-                opacity: 1,
-                y: 0,
-                duration: 0.7,
-                ease: "power2.out",
-                scrollTrigger: {
-                  trigger: section,
-                  start: "clamp(top 82%)",
-                  once: true,
-                },
-              },
-            );
-          });
+            });
+        }, page);
 
         scrollTimeline = gsap.timeline({
           scrollTrigger: {
@@ -905,6 +948,7 @@ export default function Home() {
           .matchMedia("(prefers-reduced-motion: reduce)")
           .removeEventListener("change", onMotionPreferenceChange);
         document.fonts.removeEventListener("loadingdone", onResize);
+        reveals?.revert();
         scrollTimeline?.scrollTrigger?.kill();
         scrollTimeline?.kill();
         reducedScrollTrigger?.kill();
@@ -975,29 +1019,32 @@ export default function Home() {
       </section>
 
       <section
-        className="editorial-section about-section section-reveal"
+        className="editorial-section about-section"
         id="about"
         aria-labelledby="about-title"
       >
-        <div className="section-heading">
-          <h2 id="about-title">About</h2>
-        </div>
-        <div className="about-layout section-content">
-          <blockquote className="about-quote">
-            <p>
-              I wanted to understand <em>how things break</em>, so I could learn how to
-              fix them and make them even better.
-            </p>
-          </blockquote>
-          <div className="about-copy">
-            <p>
-              My name is Shakti Singh. I&apos;m 20. I like to understand the
-              concept behind how something works and how I can break it, and
-              that is how I got into the field of cybersecurity. I like all
-              kinds of music, and anime and drawing are my hobbies.
-            </p>
+        <div className="about-story section-reveal">
+          <div className="section-heading">
+            <h2 id="about-title">About</h2>
+          </div>
+          <div className="about-layout section-content">
+            <blockquote className="about-quote">
+              <p>
+                I wanted to understand <em>how things break</em>, so I could
+                learn how to fix them and make them even better.
+              </p>
+            </blockquote>
+            <div className="about-copy">
+              <p>
+                My name is Shakti Singh. I&apos;m 20. I like to understand the
+                concept behind how something works and how I can break it, and
+                that is how I got into the field of cybersecurity. I like all
+                kinds of music, and anime and drawing are my hobbies.
+              </p>
+            </div>
           </div>
         </div>
+        <ScrollStory />
       </section>
 
       <section
@@ -1023,40 +1070,7 @@ export default function Home() {
         <div className="section-heading">
           <h2 id="skills-title">Skills</h2>
         </div>
-        <div className="section-content skills-content">
-          <ul className="skills-grid">
-            {skills.map((skill) => (
-              <li className="skill-tile" key={skill.name}>
-                {skill.learning && (
-                  <span className="skill-learning">learning</span>
-                )}
-                {skill.icon === "network" ? (
-                  <Network
-                    className="skill-icon"
-                    width={36}
-                    height={36}
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                    focusable="false"
-                  />
-                ) : (
-                  <svg
-                    className="skill-icon"
-                    width={36}
-                    height={36}
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                    aria-hidden="true"
-                    focusable="false"
-                  >
-                    <path d={skill.icon.path} />
-                  </svg>
-                )}
-                <span className="skill-name">{skill.name}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <Inventory />
       </section>
 
       <section
@@ -1067,6 +1081,7 @@ export default function Home() {
         <div className="section-heading">
           <h2 id="contact-title">Contact</h2>
         </div>
+        <Garden />
       </section>
 
       <footer className="site-footer" id="page-end"></footer>

@@ -1,0 +1,92 @@
+.inventory {
+  width: min(100%, 528px);
+  container-type: inline-size;
+  margin-inline: auto;
+}
+.inventory-panel {
+  --u: calc(100cqw / 176);
+  position: relative;
+  aspect-ratio: 176 / 166;
+  background: url("/art/inventory-frame.png") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  font-family: var(--font-mono), monospace;
+  isolation: isolate;
+}
+
+/* All coordinates use the 176 x 166 logical pixel grid of the supplied frame. */
+.inventory-panel > * {
+  position: absolute;
+}
+.inventory-preview {
+  top: calc(8 * var(--u));
+  left: calc(26 * var(--u));
+  width: calc(49 * var(--u));
+  height: calc(70 * var(--u));
+  background: #000;
+  image-rendering: pixelated;
+}
+.inventory-craft {
+  top: calc(17 * var(--u));
+  left: calc(97 * var(--u));
+}
+.inventory-main {
+  left: calc(7 * var(--u));
+  top: calc(83 * var(--u));
+}
+.inventory-slots {
+  display: grid;
+  grid-template-columns: repeat(9, calc(18 * var(--u)));
+  grid-auto-rows: calc(18 * var(--u));
+}
+.inventory-craft .inventory-slots {
+  grid-template-columns: repeat(2, calc(18 * var(--u)));
+}
+.inventory-slots > span {
+  display: grid;
+  place-items: center;
+  margin: var(--u);
+}
+.inventory-item {
+  position: relative;
+  cursor: help;
+  outline-offset: 0;
+}
+.inventory-item > svg {
+  width: 73%;
+  height: 73%;
+}
+.inventory-item:is(:hover, :focus) {
+  background-color: #c4c4c4;
+  z-index: 2;
+}
+.inventory-item:focus-visible {
+  outline: var(--u) solid #fdf6b6;
+}
+.inventory-tip {
+  display: none;
+  position: absolute;
+  left: 66%;
+  bottom: 85%;
+  background: #150b20;
+  color: white;
+  padding: calc(3 * var(--u)) calc(4 * var(--u));
+  border: var(--u) solid #502396;
+  outline: var(--u) solid #120918;
+  text-shadow: var(--u) var(--u) #444;
+  pointer-events: none;
+  font-size: max(14px, calc(8 * var(--u)));
+}
+.inventory-tip[data-edge="end"] {
+  left: auto;
+  right: 66%;
+}
+.inventory-item:is(:hover, :focus) .inventory-tip {
+  display: block;
+}
+
+.inventory-tip svg {
+  height: max(14px, calc(7 * var(--u)));
+  width: auto;
+  max-width: none;
+  filter: drop-shadow(var(--u) var(--u) #453e49);
+}

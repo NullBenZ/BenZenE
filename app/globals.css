@@ -113,8 +113,12 @@ body {
   color: var(--theme-light-bg);
 }
 
-.theme-toggle:focus-visible { outline-color: var(--accent-text); }
-.ink-bleed-canvas { pointer-events: none; }
+.theme-toggle:focus-visible {
+  outline-color: var(--accent-text);
+}
+.ink-bleed-canvas {
+  pointer-events: none;
+}
 
 .visually-hidden {
   position: absolute;
@@ -144,7 +148,6 @@ body {
   height: 100svh;
 }
 
-
 a,
 button {
   color: inherit;
@@ -164,9 +167,18 @@ button:focus-visible {
   padding: var(--page-top-inset) clamp(22px, 5.5vw, 88px) 0;
 }
 
-.hero-art-image-dark { visibility: hidden; opacity: 0; }
-html[data-theme="dark"] .hero-art-image-light { visibility: hidden; opacity: 0; }
-html[data-theme="dark"] .hero-art-image-dark { visibility: visible; opacity: 1; }
+.hero-art-image-dark {
+  visibility: hidden;
+  opacity: 0;
+}
+html[data-theme="dark"] .hero-art-image-light {
+  visibility: hidden;
+  opacity: 0;
+}
+html[data-theme="dark"] .hero-art-image-dark {
+  visibility: visible;
+  opacity: 1;
+}
 
 html[data-theme="dark"] {
   color-scheme: dark;
@@ -185,11 +197,14 @@ html[data-theme="dark"] {
 html.theme-crossfade body,
 html.theme-crossfade .home-screen,
 html.theme-crossfade .editorial-section,
-html.theme-crossfade .skill-tile,
 html.theme-crossfade .theme-toggle,
 html.theme-crossfade .eidolon-card,
 html.theme-crossfade .hero-art-image {
-  transition: background-color var(--theme-fade-duration, 200ms) ease, color var(--theme-fade-duration, 200ms) ease, border-color var(--theme-fade-duration, 200ms) ease, opacity var(--theme-fade-duration, 200ms) ease;
+  transition:
+    background-color var(--theme-fade-duration, 200ms) ease,
+    color var(--theme-fade-duration, 200ms) ease,
+    border-color var(--theme-fade-duration, 200ms) ease,
+    opacity var(--theme-fade-duration, 200ms) ease;
 }
 
 .home-screen[data-at-page-end="true"] .petal-clicks-pile {
@@ -387,16 +402,55 @@ h4 {
   text-align: right;
 }
 
+.about-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 5%;
+}
+
 .about-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: clamp(40px, 7vw, 104px);
-  align-items: baseline;
+  gap: 32px;
+}
+
+.island-slot {
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.scroll-story {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero {
+    margin-bottom: 24svh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-story {
+    position: static;
+  }
+}
+
+.garden {
+  display: block;
+  width: 100%;
+  height: clamp(228px, 31vw, 440px);
+  image-rendering: pixelated;
 }
 
 .about-quote {
   max-width: 26ch;
-  font: italic 450 clamp(1.65rem, 2.65vw, 2.5rem) / 1.2 var(--font-display), Georgia, serif;
+  font:
+    italic 450 clamp(1.65rem, 2.65vw, 2.5rem) / 1.2 var(--font-display),
+    Georgia,
+    serif;
   letter-spacing: -0.025em;
   text-wrap: pretty;
 }
@@ -407,70 +461,16 @@ h4 {
 
 .about-copy {
   max-width: 48ch;
-  justify-self: end;
+  justify-self: start;
   color: var(--secondary);
   font-size: clamp(1.125rem, 1.45vw, 1.3125rem);
   line-height: 1.55;
   text-wrap: pretty;
 }
 
-.skills-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  column-gap: clamp(16px, 2.5vw, 36px);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.skill-tile {
-  display: flex;
-  position: relative;
-  align-items: center;
-  gap: 14px;
-  min-height: 84px;
-  border-top: 1px solid var(--rule);
-  color: var(--secondary);
-  transition: color 200ms ease, border-color 200ms ease, transform 200ms ease;
-}
-
-.skill-icon {
-  flex: none;
-  width: 26px;
-  height: 26px;
-}
-
-.skill-name,
-.skill-learning,
 .eidolon-project-index {
   font-family: var(--font-mono), monospace;
   font-size: 15px;
-}
-
-.skill-learning {
-  position: absolute;
-  top: calc(50% + 10px);
-  left: 40px;
-  font-size: 11px;
-  color: var(--accent-text);
-}
-
-@media (hover: hover) {
-  .skill-tile:hover {
-    transform: translateY(-2px);
-    border-color: var(--accent-text);
-    color: var(--accent-text);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .skill-tile {
-    transition-property: color, border-color;
-  }
-
-  .skill-tile:hover {
-    transform: none;
-  }
 }
 
 .eidolon-card {
@@ -588,6 +588,10 @@ h4 {
   }
 }
 
+.contact-section {
+  padding-bottom: 0;
+}
+
 .contact-section .section-heading {
   margin-bottom: 0;
 }
@@ -604,13 +608,14 @@ h4 {
     padding-inline: clamp(20px, 5vw, 48px);
   }
 
-  .about-layout {
+  .about-section {
     grid-template-columns: minmax(0, 1fr);
     gap: 28px;
   }
 
-  .about-copy {
-    justify-self: start;
+  .island-slot {
+    max-width: 520px;
+    margin-inline: auto;
   }
 }
 
@@ -638,22 +643,6 @@ h4 {
 
   .eidolon-project-details {
     margin-top: 22px;
-  }
-}
-
-@media (max-width: 1023px) and (min-width: 640px) {
-  .skills-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 639px) {
-  .skills-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .skill-tile {
-    min-height: 70px;
   }
 }
 
@@ -710,7 +699,6 @@ h4 {
   html.theme-crossfade body,
   html.theme-crossfade .home-screen,
   html.theme-crossfade .editorial-section,
-  html.theme-crossfade .skill-tile,
   html.theme-crossfade .theme-toggle,
   html.theme-crossfade .eidolon-card,
   html.theme-crossfade .hero-art-image {
