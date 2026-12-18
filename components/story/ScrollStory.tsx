@@ -14,7 +14,10 @@ export function ScrollStory() {
     const art = document.querySelector<HTMLElement>("#hero-art-slot")!;
     const image = art.querySelector("img")!;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) {
+      slot.hidden = true;
+      return;
+    }
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     let disposed = false;
     let release: (() => void) | undefined;
@@ -49,7 +52,8 @@ export function ScrollStory() {
           slotHeight = 0,
           finish = 0;
         let previousAngle = -1;
-        let current = render(0);
+        let current: HTMLCanvasElement;
+        let sampleKey = "";
         const measure = () => {
           art.style.removeProperty("transform");
           const start = art.getBoundingClientRect(),
@@ -67,9 +71,14 @@ export function ScrollStory() {
             end.top - slot.parentElement!.getBoundingClientRect().top;
           finish = Math.max(h * 0.94, ty - h * 0.5);
           const dpr = Math.min(1.5, devicePixelRatio);
-          canvas.width = Math.round(w * dpr);
-          canvas.height = Math.round(h * dpr);
+          if (canvas.width !== Math.round(w * dpr))
+            canvas.width = Math.round(w * dpr);
+          if (canvas.height !== Math.round(h * dpr))
+            canvas.height = Math.round(h * dpr);
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          const key = aw + ":" + document.documentElement.dataset.theme;
+          if (key === sampleKey) return;
+          sampleKey = key;
           current = render(0);
           previousAngle = 0;
           data = portrait(
@@ -159,7 +168,8 @@ export function ScrollStory() {
                 )
                   continue;
               }
-              if (py < 0 || py > h) continue;
+              if (py < 0 || py > h || (!mobile && px < tx - size * 0.55))
+                continue;
               const thinning = phase(lag, 0.018, 0.35) * release * (1 - land);
               const alpha =
                 (1 - solid) * (1 - thinning * 0.93) * (1 - rail * 0.92);
@@ -236,7 +246,7 @@ export function ScrollStory() {
     };
     void initialize().catch(() => {
       cleanup();
-      canvas.hidden = true;
+      slot.hidden = true;
     });
     return () => {
       disposed = true;
@@ -255,7 +265,10 @@ export function Garden() {
   useEffect(() => {
     const canvas = ref.current!;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) {
+      canvas.hidden = true;
+      return;
+    }
     let disposed = false;
     let resize: ResizeObserver | undefined;
     const observer = new IntersectionObserver(

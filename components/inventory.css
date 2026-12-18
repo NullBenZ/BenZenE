@@ -60,7 +60,7 @@
   z-index: 2;
 }
 .inventory-item:focus-visible {
-  outline: var(--u) solid #fdf6b6;
+  outline: 2px solid #150b20;
 }
 .inventory-tip {
   display: none;
@@ -73,6 +73,7 @@
   border: var(--u) solid #502396;
   outline: var(--u) solid #120918;
   text-shadow: var(--u) var(--u) #444;
+  white-space: nowrap;
   pointer-events: none;
   font-size: max(14px, calc(8 * var(--u)));
 }
@@ -80,7 +81,7 @@
   left: auto;
   right: 66%;
 }
-.inventory-item:is(:hover, :focus) .inventory-tip {
+.inventory-tip[data-open] {
   display: block;
 }
 
@@ -89,4 +90,13 @@
   width: auto;
   max-width: none;
   filter: drop-shadow(var(--u) var(--u) #453e49);
+}
+
+.inventory-tip small {
+  display: block;
+  font-size: 14px;
+  margin-top: 5px;
+}
+.inventory-item:has([data-open]) {
+  z-index: 3;
 }

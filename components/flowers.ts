@@ -74,3 +74,6 @@ export function chooseFlower(random = Math.random) {
   }
   throw new Error("Invalid flower rarity roll");
 }
+
+export const ENABLE_FLOWER_COLLECTION = true;
+export const ENABLE_WITHER_SECRET = true;

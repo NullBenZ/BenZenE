@@ -1,6 +1,12 @@
 "use client";
 
-import { chooseFlower, flowerTiers, spritePath } from "./flowers";
+import {
+  ENABLE_FLOWER_COLLECTION,
+  ENABLE_WITHER_SECRET,
+  chooseFlower,
+  flowerTiers,
+  spritePath,
+} from "./flowers";
 import { useEffect, useRef, useState } from "react";
 
 // Particle tuning. Distances are CSS pixels, durations are ms, angles are radians.
@@ -290,11 +296,14 @@ export default function PetalClicks() {
         amount,
         Math.max(0, aliveLimit - falling.length),
       );
+      const spawned: string[] = [];
       for (let index = 0; index < spawnCount; index += 1) {
         const direction = randomBetween(0, Math.PI * 2);
         const speed = randomBetween(...SPEED);
-        const sprite = sprites.get(chooseFlower());
+        const name = chooseFlower();
+        const sprite = sprites.get(name);
         if (!sprite) continue;
+        spawned.push(name);
         falling.push({
           x,
           y: y + window.scrollY,
@@ -310,17 +319,31 @@ export default function PetalClicks() {
           sprite,
         });
       }
+      if (spawned.length && (ENABLE_FLOWER_COLLECTION || ENABLE_WITHER_SECRET))
+        window.dispatchEvent(
+          new CustomEvent("benzene-bloom", { detail: spawned }),
+        );
       scheduleFrame();
     };
 
     const onDocumentClick = (event: MouseEvent) => {
-      if (document.documentElement.dataset.themeTransitioning === "true")
+      if (
+        !event.isTrusted ||
+        !event.detail ||
+        !window.getSelection()?.isCollapsed ||
+        (event.target instanceof Element &&
+          event.target.closest(
+            "a, button, input, textarea, select, label, summary, dialog, [contenteditable], .inventory-panel",
+          )) ||
+        document.documentElement.dataset.themeTransitioning === "true"
+      )
         return;
       const now = performance.now();
       if (now - lastBurstAt < CLICK_INTERVAL) return;
       lastBurstAt = now;
       if (spritesReady) spawnBurst(event.clientX, event.clientY);
-      else pendingBursts.push({ x: event.clientX, y: event.clientY });
+      else if (pendingBursts.length < settings.maxAlive)
+        pendingBursts.push({ x: event.clientX, y: event.clientY });
     };
 
     const tick = (now: number) => {

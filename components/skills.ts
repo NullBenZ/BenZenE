@@ -13,7 +13,11 @@ import {
 
 // Move an entry between these lists to change its position and learning status.
 type Skill = { name: string; icon: SimpleIcon | "network"; color: string };
-export const skills: { main: Skill[]; crafting: Skill[]; skin?: string } = {
+export const skills: {
+  main: (Skill | null)[];
+  crafting: (Skill | null)[];
+  skin?: string;
+} = {
   main: [
     { name: "Git", icon: siGit, color: "#ed4525" },
     { name: "JavaScript", icon: siJavascript, color: "#ffe333" },

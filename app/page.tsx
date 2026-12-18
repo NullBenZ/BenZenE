@@ -1,5 +1,7 @@
 "use client";
 
+import { contacts } from "../components/contacts";
+import FlowerCollection from "../components/FlowerCollection";
 import PetalClicks from "../components/PetalClicks";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
@@ -16,7 +18,7 @@ import {
 } from "react";
 
 const INK_CONFIG = {
-  INK_DURATION: 5, // Seconds for the ink front to reach every corner.
+  INK_DURATION: 1.25, // Seconds for the ink front to reach every corner.
   HERO_MORPH_DURATION: 0.8, // Seconds for the same image to settle into the dark hero.
   FRONT_WOBBLE: 0.9, // Maximum displacement from domain-warped noise.
   FINGER_STRENGTH: 0.18, // Radial streak depth.
@@ -139,7 +141,6 @@ function ThemeControls() {
   );
   const [transitioning, setTransitioning] = useState(false);
   const [announcement, setAnnouncement] = useState("");
-  const toggleRef = useRef<HTMLButtonElement>(null);
   const themeAssetsReadyRef = useRef<Promise<void>>(Promise.resolve());
   const darkArtMotionRef = useRef<{
     image: HTMLElement;
@@ -171,6 +172,12 @@ function ThemeControls() {
     themeAssetsReadyRef.current = Promise.all([fontsReady, ...artReady]).then(
       () => undefined,
     );
+    const onScroll = () => {
+      if (window.scrollY > 2) darkArtMotionRef.current?.tween?.progress(1);
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   const switchTheme = (event: MouseEvent<HTMLButtonElement>) => {
@@ -202,7 +209,6 @@ function ThemeControls() {
       "(prefers-reduced-motion: reduce)",
     ).matches;
     const root = document.documentElement;
-    const previousOverflow = root.style.overflow;
     const button = event.currentTarget;
     const rect = button.getBoundingClientRect();
     const x = event.detail === 0 ? rect.left + rect.width / 2 : event.clientX;
@@ -222,25 +228,18 @@ function ThemeControls() {
     };
     const applyThemeAtFullCover = () => {
       applyTheme();
-      root.style.overflow = previousOverflow;
       // Refresh scroll measurements after the covered page has been revealed.
       window.requestAnimationFrame(() => ScrollTrigger.refresh());
-      root.style.overflow = "hidden";
     };
     const unlock = () => {
-      root.style.overflow = previousOverflow;
       delete root.dataset.themeTransitioning;
       setTransitioning(false);
-      window.requestAnimationFrame(() =>
-        toggleRef.current?.focus({ preventScroll: true }),
-      );
     };
     const crossfade = (duration: number) => {
       root.style.setProperty("--theme-fade-duration", `${duration}ms`);
       root.classList.add("theme-crossfade");
       void themeAssetsReadyRef.current.then(() => {
         applyTheme();
-        root.style.overflow = previousOverflow;
         window.setTimeout(() => {
           root.classList.remove("theme-crossfade");
           root.style.removeProperty("--theme-fade-duration");
@@ -371,12 +370,10 @@ function ThemeControls() {
       .trim();
     const color = rgb(targetColor);
     const seed = Math.random() * 1000;
-    let raf = 0;
     let disposed = false;
     const release = () => {
       if (disposed) return;
       disposed = true;
-      cancelAnimationFrame(raf);
       canvas.removeEventListener("webglcontextlost", onContextLost);
       canvas.remove();
       // DOM removal is the reveal. Defer GPU teardown so it cannot hold up
@@ -411,20 +408,11 @@ function ThemeControls() {
       gl.uniform1f(dropsLoc, INK_CONFIG.DROPLET_COUNT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
-    root.style.overflow = "hidden";
     void themeAssetsReadyRef.current.then(() => {
       if (disposed) return;
       startedAt = performance.now();
       const ink = { progress: 0 };
       draw(startedAt, 0);
-      const animate = () => {
-        if (!disposed)
-          raf = requestAnimationFrame((now) => {
-            draw(now, ink.progress);
-            animate();
-          });
-      };
-      animate();
       transitionTween = gsap.to(ink, {
         progress: 1,
         duration: INK_CONFIG.INK_DURATION,
@@ -437,7 +425,7 @@ function ThemeControls() {
           applyThemeAtFullCover();
 
           let canvasGone = false;
-          let imageSettled = !nextDark;
+          let imageSettled = true;
           const finish = () => {
             if (canvasGone && imageSettled) unlock();
           };
@@ -445,6 +433,7 @@ function ThemeControls() {
           if (nextDark && darkArt && window.scrollY < 2) {
             const slot = document.getElementById("hero-art-slot");
             if (slot) {
+              imageSettled = false;
               const target = slot.getBoundingClientRect();
               const ratio =
                 darkArt.naturalWidth && darkArt.naturalHeight
@@ -528,11 +517,10 @@ function ThemeControls() {
       <button
         type="button"
         className="theme-toggle"
-        ref={toggleRef}
         aria-pressed={dark}
         aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
         onClick={switchTheme}
-        disabled={transitioning}
+        aria-disabled={transitioning}
       >
         <svg
           width="20"
@@ -777,12 +765,10 @@ export default function Home() {
         }
       };
 
-      const refreshMeasurements = () => {
-        const restoreTitle = titleIsFixed;
-        if (restoreTitle) clearTitlePosition();
-        ScrollTrigger.refresh();
-        const metrics = measure();
-        if (restoreTitle) fixTitle(metrics);
+      // A refresh temporarily resets GSAP transforms. Align the fixed link
+      // after the scrub tween has restored its final translation.
+      const alignDock = () => {
+        if (titleIsFixed) fixTitle(measure());
         updateCopyCollision();
       };
 
@@ -839,12 +825,11 @@ export default function Home() {
           );
           gsap.fromTo(
             ".hero-art-image-light",
-            { opacity: 0 },
+            { opacity: 0.7 },
             {
               opacity: 1,
-              duration: 1.2,
+              duration: 0.45,
               ease: "sine.out",
-              delay: 0.35,
             },
           );
           gsap.utils
@@ -910,15 +895,16 @@ export default function Home() {
 
       const onResize = () => {
         if (refreshFrame) window.cancelAnimationFrame(refreshFrame);
-        refreshFrame = window.requestAnimationFrame(refreshMeasurements);
+        refreshFrame = window.requestAnimationFrame(() =>
+          ScrollTrigger.refresh(),
+        );
       };
-
-      const onScroll = () => updateCopyCollision();
 
       const initialize = async () => {
         await document.fonts.ready;
         if (disposed) return;
 
+        ScrollTrigger.addEventListener("refresh", alignDock);
         installAnimations();
         ScrollTrigger.refresh();
 
@@ -928,8 +914,9 @@ export default function Home() {
         resizeObserver.observe(heading);
         resizeObserver.observe(titleGroup);
         resizeObserver.observe(hero);
+        window.addEventListener("pageshow", onResize);
         window.addEventListener("resize", onResize);
-        window.addEventListener("scroll", onScroll, { passive: true });
+
         window
           .matchMedia("(prefers-reduced-motion: reduce)")
           .addEventListener("change", onMotionPreferenceChange);
@@ -941,9 +928,11 @@ export default function Home() {
       return () => {
         disposed = true;
         if (refreshFrame) window.cancelAnimationFrame(refreshFrame);
+        ScrollTrigger.removeEventListener("refresh", alignDock);
         resizeObserver?.disconnect();
+        window.removeEventListener("pageshow", onResize);
         window.removeEventListener("resize", onResize);
-        window.removeEventListener("scroll", onScroll);
+
         window
           .matchMedia("(prefers-reduced-motion: reduce)")
           .removeEventListener("change", onMotionPreferenceChange);
@@ -996,22 +985,27 @@ export default function Home() {
           </p>
         </div>
 
-        <figure className="city-art" id="hero-art-slot" aria-hidden="true">
+        <figure
+          className="city-art"
+          id="hero-art-slot"
+          role="img"
+          aria-label="Black and white manga panels with red accents"
+        >
           <Image
-            src="/art/shakti-cutout.png"
+            src="/art/shakti-cutout.webp"
             alt=""
             fill
-            priority
-            sizes="100vw"
+            preload
+            sizes="(max-width: 680px) 100vw, 620px"
             className="hero-art-image hero-art-image-light"
             unoptimized
           />
           <Image
-            src="/art/shakti-cutout.png"
+            src="/art/shakti-cutout.webp"
             alt=""
             fill
-            priority
-            sizes="100vw"
+            preload
+            sizes="(max-width: 680px) 100vw, 620px"
             className="hero-art-image hero-art-image-dark"
             unoptimized
           />
@@ -1081,10 +1075,27 @@ export default function Home() {
         <div className="section-heading">
           <h2 id="contact-title">Contact</h2>
         </div>
+        <address className="contacts">
+          {Object.entries(contacts).map(
+            ([name, href]) =>
+              href && (
+                <a
+                  key={name}
+                  href={href}
+                  target={href.startsWith("https:") ? "_blank" : undefined}
+                  rel="noopener noreferrer"
+                >
+                  {name}
+                </a>
+              ),
+          )}
+        </address>
         <Garden />
       </section>
 
-      <footer className="site-footer" id="page-end"></footer>
+      <footer className="site-footer" id="page-end">
+        <FlowerCollection />
+      </footer>
       <PetalClicks />
       <ThemeControls />
     </main>

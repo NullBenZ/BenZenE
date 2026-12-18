@@ -1,0 +1,131 @@
+.flower-open,
+.collection button {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  width: 44px;
+  height: 44px;
+  touch-action: manipulation;
+}
+.flower-open,
+.collection li span,
+.bloom-toast span {
+  background: center / 70% 70% no-repeat;
+  image-rendering: pixelated;
+}
+.flower-open {
+  margin-inline: auto;
+  background-size: 26px 26px;
+}
+.flower-open:hover,
+.collection button:hover {
+  background-color: var(--surface);
+}
+.collection,
+.bloom-toast {
+  color: var(--text);
+  background: var(--paper);
+  border: 2px solid var(--text);
+  box-shadow: 4px 4px var(--accent);
+  font:
+    14px/1.4 var(--font-mono),
+    monospace;
+}
+.collection {
+  margin: auto;
+  width: min(480px, 92%);
+  max-height: 90dvh;
+  padding: 0;
+  overscroll-behavior: contain;
+}
+.collection::backdrop {
+  background: color-mix(in srgb, var(--theme-dark-bg) 62%, transparent);
+}
+.collection > div {
+  padding: 12px clamp(12px, 3vw, 20px);
+}
+.collection header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.collection h2 {
+  font-size: 1.65rem;
+  margin-right: auto;
+}
+.collection ul {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+}
+.collection li {
+  aspect-ratio: 1;
+  background: var(--surface);
+  box-shadow: inset 2px 2px color-mix(in srgb, var(--text) 18%, transparent);
+}
+.collection li span {
+  display: block;
+  height: 100%;
+  background-size: contain;
+  background-origin: content-box;
+  padding: 12%;
+}
+.collection li span:not([tabindex]) {
+  filter: brightness(0);
+  opacity: 0.19;
+}
+[data-theme="dark"] .collection li span:not([tabindex]) {
+  filter: brightness(0) invert(1);
+}
+.collection li span:is(:hover, :focus-visible) {
+  outline: 2px solid var(--accent-text);
+}
+.collection p {
+  min-height: 1.5em;
+  margin-top: 12px;
+  text-align: center;
+}
+.bloom-toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  max-width: calc(100% - 32px);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  padding: 12px;
+  gap: 10px;
+}
+.bloom-toast strong {
+  display: block;
+  color: var(--accent-text);
+}
+.bloom-toast span {
+  width: 40px;
+  height: 40px;
+  background-color: var(--theme-light-bg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bloom-toast span::after {
+    content: "";
+    display: block;
+    width: 4px;
+    height: 4px;
+    margin: 18px;
+    background: var(--accent);
+    animation: bloom 0.7s ease-out forwards;
+  }
+  @keyframes bloom {
+    to {
+      opacity: 0;
+      box-shadow:
+        24px -24px,
+        -24px 24px,
+        -22px -22px,
+        20px 20px,
+        0 -32px,
+        0 32px;
+    }
+  }
+}

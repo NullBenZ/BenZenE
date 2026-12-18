@@ -7,6 +7,27 @@ import { player } from "./story/player";
 import "./inventory.css";
 import { PixelText } from "./PixelText";
 
+function hideTip() {
+  document
+    .querySelector(".inventory-tip[data-open]")
+    ?.removeAttribute("data-open");
+}
+
+function showTip(item: HTMLElement) {
+  hideTip();
+  const tip = item.querySelector<HTMLElement>(".inventory-tip")!;
+  tip.dataset.open = "";
+  tip.style.transform = "";
+  const rect = tip.getBoundingClientRect();
+  const x = Math.max(
+    10 - rect.left,
+    Math.min(0, document.documentElement.clientWidth - rect.right - 10),
+  );
+  const y =
+    rect.top < 10 ? item.getBoundingClientRect().bottom + 5 - rect.top : 0;
+  tip.style.transform = `translate(${x}px,${y}px)`;
+}
+
 function Slots({
   group,
   count,
@@ -28,7 +49,19 @@ function Slots({
             className="inventory-item"
             role="img"
             tabIndex={0}
-            aria-label={item.name + (learning ? ", learning" : "")}
+            onPointerEnter={(e) => {
+              if (e.pointerType === "mouse") showTip(e.currentTarget);
+            }}
+            onPointerLeave={(e) => {
+              if (e.pointerType === "mouse") hideTip();
+            }}
+            onFocus={(e) => showTip(e.currentTarget)}
+            onClick={(e) => {
+              e.currentTarget.focus({ preventScroll: true });
+              showTip(e.currentTarget);
+            }}
+            onBlur={hideTip}
+            aria-label={item.name + (learning ? ", Currently learning" : "")}
             style={{ color: item.color }}
           >
             {item.icon === "network" ? (
@@ -44,6 +77,7 @@ function Slots({
               aria-hidden="true"
             >
               <PixelText text={item.name} />
+              {learning && <small>Currently learning</small>}
             </span>
           </span>
         );
@@ -75,11 +109,20 @@ export default function Inventory() {
         if (ctx && !model) model = player(ctx, skills.skin);
       } else reset();
     });
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") hideTip();
+    }
+    document.addEventListener("keydown", escape);
+    window.addEventListener("resize", hideTip);
+    window.addEventListener("scroll", hideTip);
     observer.observe(canvas);
     motion.addEventListener("change", reset);
     panel.addEventListener("pointermove", follow);
     panel.addEventListener("pointerleave", neutral);
     return () => {
+      document.removeEventListener("keydown", escape);
+      window.removeEventListener("resize", hideTip);
+      window.removeEventListener("scroll", hideTip);
       observer.disconnect();
       model?.dispose();
       motion.removeEventListener("change", reset);

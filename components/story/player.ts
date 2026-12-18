@@ -29,7 +29,7 @@ function placeholder() {
   }
   const skin = "#cb875b",
     hair = "#291f23",
-    coat = "#384154",
+    coat = "#242b3c",
     boots = "#342c34";
   rect(0, 0, 32, 16, hair);
   rect(8, 10, 8, 6, skin);
@@ -41,6 +41,9 @@ function placeholder() {
   rect(11, 14, 2, 1, "#995542");
   rect(40, 8, 8, 1, "#453137");
   rect(46, 9, 2, 2, hair);
+  rect(40, 9, 3, 2, hair);
+  rect(41, 10, 1, 2, hair);
+  rect(46, 10, 2, 1, "#719aff");
   for (const [
     i,
     {
@@ -49,7 +52,7 @@ function placeholder() {
   ] of body.entries()) {
     const leg = i < 2;
     const span = i === 2 ? 24 : 16;
-    rect(u, v, span, 16, leg ? "#55516a" : coat);
+    rect(u, v, span, 16, leg ? "#35394b" : coat);
     rect(u, v + 13, span, 3, leg ? boots : i === 2 ? "#222633" : skin);
     rect(u, v + 11, span, 1, leg ? "#67627a" : "#222633");
     if (leg) {
@@ -57,12 +60,12 @@ function placeholder() {
       rect(u + 5, v + 9, 2, 1, "#655f7a");
     }
     if (i >= 3) {
-      rect(u, v + 6, span, 2, "#d45939");
+      rect(u, v + 6, span, 2, "#476cca");
       rect(u + (i === 3 ? 7 : 4), v + 5, 1, 8, "#282f42");
     }
   }
-  rect(20, 20, 8, 2, "#d45939");
-  rect(23, 22, 2, 4, "#fc8255");
+  rect(20, 20, 8, 2, "#476cca");
+  rect(23, 22, 2, 4, "#80a4fe");
   rect(24, 26, 1, 6, "#222633");
   rect(21, 29, 2, 1, "#74788c");
   rect(26, 29, 2, 1, "#74788c");

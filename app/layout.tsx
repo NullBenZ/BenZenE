@@ -1,13 +1,7 @@
 import type { Metadata } from "next";
-import { DM_Mono, Fraunces, Hanken_Grotesk } from "next/font/google";
+import { DM_Mono, Hanken_Grotesk } from "next/font/google";
 import "./globals.css";
-
-const display = Fraunces({
-  variable: "--font-display-family",
-  subsets: ["latin"],
-  style: "italic",
-  weight: "variable",
-});
+import { site } from "./site";
 
 const body = Hanken_Grotesk({
   variable: "--font-body-family",
@@ -21,9 +15,35 @@ const mono = DM_Mono({
   weight: ["400", "500"],
 });
 
+const title = "Shakti Singh — Developer Portfolio";
+const description =
+  "Explore Shakti Singh’s projects, including Eidolon for Hyprland, programming skills and interest in cybersecurity.";
+
 export const metadata: Metadata = {
-  title: "Shakti — Developer & Maker",
-  description: "A personal portfolio and creative playground.",
+  title,
+  description,
+  metadataBase: site,
+  alternates: site && { canonical: "/" },
+  openGraph: {
+    title,
+    description,
+    type: "website",
+    url: site,
+    images: [
+      {
+        url: "/preview.png",
+        width: 1200,
+        height: 630,
+        alt: "Shakti’s portfolio with a manga illustration",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: ["/preview.png"],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -32,7 +52,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       data-theme="light"
       suppressHydrationWarning
-      className={`${display.variable} ${body.variable} ${mono.variable}`}
+      className={`${body.variable} ${mono.variable}`}
     >
       <head>
         <script

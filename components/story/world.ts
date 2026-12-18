@@ -156,6 +156,20 @@ export function world(images: HTMLImageElement[], garden = false, ratio = 1) {
     garden ? 440 : 560,
   );
   const tiles = textures();
+  // Each exposed face reuses one of two fixed lighting levels.
+  function shadeTiles(alpha: number) {
+    const shaded = { ...tiles };
+    for (const key of Object.keys(tiles) as (keyof typeof tiles)[]) {
+      const face = surface(16);
+      face.drawImage(tiles[key], 0, 0);
+      face.fillStyle = `rgba(0,0,0,${alpha})`;
+      face.fillRect(0, 0, 16, 16);
+      shaded[key] = face.canvas;
+    }
+    return shaded;
+  }
+  const frontTiles = shadeTiles(0.14);
+  const rightTiles = shadeTiles(0.32);
   const blocks = build(garden, half);
   const items = [...blocks.values()]
     .map((block) => {
@@ -191,7 +205,7 @@ export function world(images: HTMLImageElement[], garden = false, ratio = 1) {
     ctx.resetTransform();
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     for (const block of items)
-      block.depth = project(block.x, block.y, block.z)[2];
+      block.depth = (block.x * sin + block.z * cos) * down + block.y * rise;
     items.sort((a, b) => a.depth - b.depth);
     for (const { x, y, z, kind, top, front, right, flower } of items) {
       const h = y;
@@ -199,14 +213,14 @@ export function world(images: HTMLImageElement[], garden = false, ratio = 1) {
         r = x + 0.503,
         f = z + 0.503,
         b = z - 0.503;
-      const side = kind === "sod" ? tiles.grass : tiles[kind];
+      const side = kind === "sod" ? "grass" : kind;
       const a = project(l, h, f),
         corner = project(r, h, f),
         far = project(r, h, b);
       if (front)
         plane(
           ctx,
-          side,
+          frontTiles[side],
           a,
           corner,
           project(l, h - 1.005, f),
@@ -214,12 +228,11 @@ export function world(images: HTMLImageElement[], garden = false, ratio = 1) {
           0,
           16,
           16,
-          0.14,
         );
       if (right)
         plane(
           ctx,
-          side,
+          rightTiles[side],
           corner,
           far,
           project(r, h - 1.005, f),
@@ -227,7 +240,6 @@ export function world(images: HTMLImageElement[], garden = false, ratio = 1) {
           0,
           16,
           16,
-          0.32,
         );
       if (top) plane(ctx, tiles[kind], project(l, h, b), far, a, 0, 0, 16, 16);
       if (top && flower !== undefined) {
