@@ -56,3 +56,7 @@ Do not bring these back: CHAOS mode and its toggle, the top navigation bar, the 
 ## 9. Before publication
 
 Supply the public origin, confirm GitHub and add any missing contact links. Clear redistribution rights for supplied assets. Review the production build on real hardware. See HANDOFF.md.
+
+## Current direction · One world, two perspectives
+
+This direction supersedes the earlier split page and island choreography. A shared Three.js attic connects the window, terrace, notebook, workstation and garden. Day explores outside. Night reveals the room first. Reading order is Hero, About, Skills, Projects and Contact. Add Experience only after verifying the source material. Keep the illustrated skyline, hand-lettered wordmark, accessible HTML and original inventory. Review the development comparison before replacing assets.

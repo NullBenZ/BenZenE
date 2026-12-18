@@ -125,7 +125,7 @@ export default function PetalClicks() {
     let pileHeights: number[] = [];
     let width = 0;
     let height = 0;
-    const pageRoot = pileCanvas.closest<HTMLElement>(".home-screen");
+    const pageRoot = pileCanvas.closest<HTMLElement>(".home-screen, .journey");
     if (!pageRoot) return;
     let pageBottom = 0;
     let pageRootBottom = 0;
@@ -327,11 +327,20 @@ export default function PetalClicks() {
     };
 
     const onDocumentClick = (event: MouseEvent) => {
+      const letter =
+        event.target instanceof Element &&
+        event.target.closest("[data-letter]");
+      if (
+        letter &&
+        (event.defaultPrevented || !letter.hasAttribute("data-popping"))
+      )
+        return;
       if (
         !event.isTrusted ||
-        !event.detail ||
+        (!event.detail && !letter) ||
         !window.getSelection()?.isCollapsed ||
-        (event.target instanceof Element &&
+        (!letter &&
+          event.target instanceof Element &&
           event.target.closest(
             "a, button, input, textarea, select, label, summary, dialog, [contenteditable], .inventory-panel",
           )) ||
@@ -339,11 +348,16 @@ export default function PetalClicks() {
       )
         return;
       const now = performance.now();
-      if (now - lastBurstAt < CLICK_INTERVAL) return;
+      if (!letter && now - lastBurstAt < CLICK_INTERVAL) return;
       lastBurstAt = now;
-      if (spritesReady) spawnBurst(event.clientX, event.clientY);
+      const rect = letter ? letter.getBoundingClientRect() : undefined;
+      const x =
+        rect && !event.detail ? rect.left + rect.width / 2 : event.clientX;
+      const y =
+        rect && !event.detail ? rect.top + rect.height / 2 : event.clientY;
+      if (spritesReady) spawnBurst(x, y);
       else if (pendingBursts.length < settings.maxAlive)
-        pendingBursts.push({ x: event.clientX, y: event.clientY });
+        pendingBursts.push({ x, y });
     };
 
     const tick = (now: number) => {

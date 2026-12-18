@@ -31,10 +31,10 @@ export const metadata: Metadata = {
     url: site,
     images: [
       {
-        url: "/preview.png",
+        url: "/window-social.png",
         width: 1200,
         height: 630,
-        alt: "Shakti’s portfolio with a manga illustration",
+        alt: "Shakti’s illustrated attic window overlooking the rooftops",
       },
     ],
   },
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title,
     description,
-    images: ["/preview.png"],
+    images: ["/window-social.png"],
   },
 };
 

@@ -1,0 +1,443 @@
+/* Hallmark · custom · Ink through the attic window. Shared geometry, one reading surface. */
+:root {
+  --nib: #192139;
+  --ivory: #fff6db;
+  --cherry: #f55c3d;
+  --read: #182036;
+  --wash: #fff5dcee;
+  --shade: #0003;
+}
+html[data-theme="dark"] {
+  --read: #fff5d9;
+  --wash: #161a32f5;
+}
+html,
+body {
+  overflow-x: clip;
+}
+.journey {
+  position: relative;
+  isolation: isolate;
+  color: var(--read);
+  background: var(--paper);
+}
+.world-view,
+.world-paper {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+.world-paper {
+  pointer-events: none;
+  background: radial-gradient(var(--shade) 0.6px, transparent 0.85px) 0 0 /
+    var(--dots) var(--dots);
+  opacity: 0.42;
+  mix-blend-mode: multiply;
+}
+.moving .world-view,
+.moving:not(.no-dots) .world-paper {
+  visibility: visible;
+}
+.journey section {
+  position: relative;
+  min-height: 100svh;
+  pointer-events: none;
+}
+.moving section {
+  height: calc(100dvh * var(--length));
+}
+.reading {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: 5rem 6%;
+  pointer-events: none;
+}
+.moving .reading {
+  position: fixed;
+  inset: 0;
+  opacity: var(--presence, 0);
+  visibility: visible;
+}
+.reading[inert],
+.clean .reading,
+.clean .mast,
+.clean .word-home,
+.clean > .flower-open,
+.clean .theme-toggle {
+  visibility: hidden !important;
+}
+.reading:not([inert]) :is(button, a, .inventory, dialog, .bio, .work) {
+  pointer-events: auto;
+}
+.journey:not(.moving) #hero {
+  background: var(--paper) url(/world-day.webp) center/cover no-repeat;
+}
+.mast,
+.word-home {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  transform-origin: 0 0;
+  transform: translate(50%, 27vh);
+  rotate: none;
+  color: var(--nib);
+  filter: drop-shadow(0 0.38vw 0 var(--nib));
+}
+.word-home[hidden] {
+  display: none;
+}
+.mast button,
+.word-home svg {
+  display: block;
+  background: none;
+  cursor: pointer;
+  transition: transform 0.24s cubic-bezier(0.3, 1.55, 0.5, 1);
+}
+.mast svg,
+.word-home svg {
+  display: block;
+  overflow: visible;
+  fill: currentColor;
+  stroke-linejoin: round;
+}
+.mast svg {
+  width: 100%;
+}
+.journey .base {
+  stroke: var(--nib);
+}
+.journey .sticker {
+  stroke: var(--ivory);
+  fill: var(--ivory);
+}
+.mast button:last-child,
+.word-home svg:last-child {
+  color: var(--cherry);
+}
+.mast button:hover {
+  transform: scale(1.12) rotate(-5deg);
+}
+.mast button:nth-child(even):hover {
+  transform: scale(1.12) rotate(6deg);
+}
+.mast button[data-popping] {
+  animation: pop-letter 0.22s both;
+}
+@keyframes pop-letter {
+  30% {
+    transform: scale(1.13, 0.75);
+  }
+  80% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+}
+.slogan,
+.descend {
+  position: absolute;
+  color: var(--nib);
+  background: var(--ivory);
+  font-weight: 800;
+  transform: rotate(-1.2deg);
+  border: 2px solid var(--nib);
+  box-shadow: 3px 4px 0 var(--nib);
+}
+.slogan {
+  top: calc(39% + 6.7vw);
+  font-size: clamp(16px, 1.55vw, 30px);
+  padding: 0.23em 0.92em;
+  line-height: 1.25;
+  text-align: center;
+}
+.descend {
+  bottom: 5%;
+  padding: 9px 6px 6px;
+  border-radius: 50%;
+}
+.jump {
+  position: fixed;
+  left: 1rem;
+  top: 1rem;
+  z-index: 10003;
+  background: var(--paper);
+  padding: 1rem;
+  transform: translateY(-200%);
+}
+.jump:focus-within {
+  transform: none;
+}
+.jump a {
+  margin: 0.5rem;
+}
+.journey :focus-visible {
+  outline: 3px solid var(--cherry);
+  outline-offset: 4px;
+}
+.journey h2,
+.work h3 {
+  font:
+    900 clamp(36px, 4.2vw, 84px)/1 var(--font-body),
+    sans-serif;
+  letter-spacing: -0.05em;
+}
+.bio,
+.ending {
+  position: relative;
+  max-width: min(510px, 38vw);
+  justify-self: start;
+  isolation: isolate;
+}
+.bio:before,
+.ending:before {
+  content: "";
+  position: absolute;
+  inset: -9% -8%;
+  background: var(--wash);
+  clip-path: polygon(1% 3%, 98% 0, 99% 93%, 94% 94%, 95% 98%, 0 100%);
+  z-index: -1;
+}
+.bio blockquote {
+  font-weight: 800;
+  font-size: clamp(22px, 2.22vw, 44px);
+  line-height: 1.12;
+  letter-spacing: -0.032em;
+  margin: 0.68em 0;
+}
+.bio em {
+  font-style: normal;
+  text-decoration: underline var(--cherry);
+}
+.bio p,
+.work p {
+  line-height: 1.5;
+  font-size: clamp(16px, 1.28vw, 23px);
+}
+.book {
+  text-align: center;
+  color: var(--nib);
+  width: min(55vh, 43vw, 548px);
+}
+.book h2 {
+  font-size: clamp(30px, 4vh, 50px);
+  margin-bottom: 2vh;
+}
+.work {
+  width: min(80vw, 142vh);
+  padding: 3.3%;
+  background: var(--nib);
+  color: var(--ivory);
+}
+.work article {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 4%;
+}
+.work img {
+  width: 100%;
+  height: auto;
+}
+.work h3 {
+  font-size: clamp(32px, 3vw, 50px);
+}
+.work p {
+  margin: 1em 0;
+}
+.work a,
+.ending a {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  font-weight: 800;
+}
+.ending {
+  justify-self: center;
+  text-align: center;
+  padding: 1rem 3rem;
+}
+.ending address {
+  font-style: normal;
+  font-size: 1.6em;
+  margin: 1rem auto;
+}
+.journey > .flower-open {
+  position: absolute;
+  bottom: 3.5rem;
+  right: 5%;
+  z-index: 6;
+  background-color: var(--paper);
+  border-radius: 50%;
+}
+.journey .petal-clicks-pile {
+  z-index: 3;
+}
+.journey .petal-clicks-air {
+  z-index: 6;
+}
+.camera-tools {
+  position: fixed;
+  bottom: 15px;
+  left: 15px;
+  padding: 0.65rem;
+  background: var(--paper);
+  color: var(--ink);
+  z-index: 10003;
+  font: 14px/1.6 monospace;
+  max-height: 85vh;
+  overflow: auto;
+}
+.camera-tools :is(label, button, select) {
+  display: block;
+  margin: 0.3em;
+  cursor: pointer;
+}
+.camera-tools input {
+  vertical-align: middle;
+  margin-right: 5px;
+}
+@media (max-aspect-ratio: 93/100), (max-width: 740px) {
+  .mast,
+  .word-home {
+    width: 83%;
+  }
+  .slogan {
+    top: calc(39% + 12vw);
+    max-width: 80%;
+    font-size: clamp(15px, 4.5vw, 22px);
+  }
+  .bio {
+    align-self: end;
+    max-width: 100%;
+    margin-bottom: 1rem;
+  }
+  .bio p,
+  .work p {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .bio blockquote {
+    font-size: 20px;
+  }
+  .book {
+    width: min(86vw, 55vh);
+    background: var(--ivory);
+    padding: 8px;
+  }
+  .work {
+    width: 91vw;
+    padding: 16px;
+  }
+  .work article {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  .ending {
+    max-width: 95%;
+    align-self: start;
+    margin-top: 13vh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mast button {
+    transition: none;
+  }
+  .mast button[data-popping] {
+    animation: none;
+    opacity: 0;
+  }
+}
+.journey .mast {
+  max-width: none;
+  min-height: 0;
+}
+.journey[data-at-page-end="true"] .petal-clicks-pile {
+  position: fixed;
+}
+.journey .collection h2 {
+  font-size: 1.5rem;
+}
+.journey .reading:not([inert]) dialog * {
+  pointer-events: auto;
+}
+.moving .work {
+  background: transparent;
+}
+.journey:not(.moving) .book {
+  color: var(--text);
+}
+@media (max-aspect-ratio: 93/100), (max-width: 740px) {
+  .moving .work {
+    background: var(--nib);
+  }
+}
+.journey .reading .ending {
+  align-self: start;
+  margin-top: 12vh;
+}
+
+html[data-theme="dark"] .journey:not(.moving) #hero {
+  background-image: url(/world-night.webp);
+}
+.journey:not(.moving) .bio {
+  justify-self: center;
+  max-width: 540px;
+}
+.journey:not(.moving) .reading {
+  height: auto;
+}
+.journey:not(.moving) .ending {
+  margin-top: 0;
+  align-self: center;
+}
+.journey:not(.moving) .book {
+  background: var(--paper);
+}
+@media (max-width: 740px) {
+  .journey:not(.moving) #hero {
+    background-position: 76% center;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .journey .reading {
+    padding: 10px 5%;
+  }
+  .bio {
+    max-width: 60vw;
+    justify-self: center;
+  }
+  .bio p,
+  .work p {
+    font-size: 13px;
+  }
+  .bio blockquote {
+    font-size: 16px;
+  }
+  .journey h2,
+  .work h3 {
+    font-size: 24px;
+  }
+  .book {
+    width: 72vh;
+  }
+  .work {
+    width: 83vw;
+  }
+  .work article {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .ending {
+    margin-top: 0;
+  }
+}
