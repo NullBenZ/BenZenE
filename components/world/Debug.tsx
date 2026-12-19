@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { path, sections, stops } from "./path";
+import { printSettings, path, sections, stops } from "./path";
 function control(key: string, value: boolean | number) {
   window.dispatchEvent(
     new CustomEvent("benzene:control", { detail: { [key]: value } }),
@@ -104,6 +104,28 @@ function Debug() {
         <option value="1">1×</option>
         <option value="1.5">1.5×</option>
       </select>
+      {(
+        [
+          ["density", "Pixel density", 0.5, 1.5, 0.05],
+          ["dither", "Dither", 0, 1, 0.02],
+          ["width", "Ink width", 0.5, 3, 0.1],
+          ["grain", "Grain", 0, 0.06, 0.002],
+          ["contrast", "Contrast", 0.75, 1.5, 0.01],
+          ["levels", "Colour steps", 8, 96, 1],
+        ] as const
+      ).map(([k, title, min, max, step]) => (
+        <label key={k}>
+          {title}
+          <input
+            type="range"
+            defaultValue={printSettings[k]}
+            min={min}
+            max={max}
+            step={step}
+            onChange={(e) => control(k, +e.target.value)}
+          />
+        </label>
+      ))}
       <pre id="render-stats" />
     </details>
   );

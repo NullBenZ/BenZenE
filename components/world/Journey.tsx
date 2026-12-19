@@ -2,9 +2,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import Image from "next/image";
 import { ThemeControls, projects } from "../../app/previous";
-import Inventory from "../Inventory";
-import FlowerCollection from "../FlowerCollection";
-import PetalClicks from "../PetalClicks";
+import Sketchbook from "./Sketchbook";
 import { contacts } from "../contacts";
 import { phase } from "../story/portrait";
 import { progress, sections, settings, stops } from "./path";
@@ -122,7 +120,12 @@ export default function Journey({ children }: { children?: ReactNode }) {
       pages.forEach((page, i) => {
         const layer = page.firstElementChild as HTMLElement;
         const opacity =
-          1 - phase(Math.abs(i - p), 0.028, i === 0 ? 0.117 : 0.145);
+          1 -
+          phase(
+            Math.abs(i - p),
+            0.028,
+            i === 0 ? 0.117 : i === 2 ? 0.035 : 0.145,
+          );
         layer.style.setProperty("--presence", String(opacity));
         layer.inert = opacity < 0.52 && root.classList.contains("moving");
       });
@@ -271,18 +274,14 @@ export default function Journey({ children }: { children?: ReactNode }) {
                 </p>
               </div>
             )}
-            {i === 2 && (
-              <div className="book">
-                <h2>Skills</h2>
-                <Inventory />
-              </div>
-            )}
+            {i === 2 && <Sketchbook />}
             {i === 3 && (
               <div className="work">
                 <h2 className="visually-hidden">Projects</h2>
                 {projects.map((project) => (
                   <article key={project.url}>
                     <Image
+                      loading="eager"
                       unoptimized
                       src={project.image.src}
                       alt={project.image.alt}
@@ -328,8 +327,7 @@ export default function Journey({ children }: { children?: ReactNode }) {
           </div>
         </section>
       ))}
-      <FlowerCollection />
-      <PetalClicks />
+
       {children}
     </main>
   );

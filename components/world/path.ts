@@ -1,17 +1,27 @@
+// One artwork sample per physical pixel on ordinary displays. The software
+// renderer has a separate fill budget. Text always stays at native resolution.
+export const printSettings = {
+  density: 1,
+  dither: 0.46,
+  width: 1,
+  grain: 0.012,
+  contrast: 1.09,
+  levels: 44,
+};
 import { phase } from "../story/portrait";
 export const settings = {
   desktopDpr: 1.5,
   phoneDpr: 1.15,
-  ink: 1,
+  ink: 0.84,
   dots: 4,
   breath: 0.009,
   catCooldown: 1.4,
-  paw: 0.32,
+
   bubbles: 11,
   pop: 1800,
   ambientFps: 30,
   day: 1,
-  night: 0.57,
+  night: 0.61,
 };
 export const sections = ["hero", "about", "skills", "projects", "contact"];
 export const stops = [0, 1.65, 3.65, 5.45, 7.45];
@@ -46,25 +56,19 @@ export function path(night: boolean, phone: boolean): View[] {
     [
       "ABOUT_NIGHT",
       1,
-      [-1.69, 2.28, 5.85],
+      [-1.73, 2.33, 5.94],
       phone ? [2.27, 1.04, 1.8] : [0.89, 2.09, 1.2],
       phone ? 69 : 54,
     ],
-    ["BEDSIDE", 1.48, [0.04, 2.48, 4.12], [2.3, 1.55, 2.81], 56],
+    ["BEDSIDE", 1.48, [0.05, 2.71, 4.57], [2.22, 1.39, 3.32], 56],
   ];
   return [
     hero,
     ...(night ? dark : day),
-    ["DESK_APPROACH", 1.75, [1.56, 2.28, 3.46], [2.48, 1, 3.58], 58],
-    [
-      "NOTEBOOK",
-      2,
-      [2.43, phone ? 3.04 : 2.12, 3.63],
-      [2.49, 1, 3.63],
-      phone ? 69 : 48,
-    ],
-    ["KEYS", 2.47, [1.69, 1.73, 2.97], [2.66, 1.05, 2.56], 58],
-    ["DISPLAY", 2.73, [1.61, 1.72, 2.14], [3.14, 1.57, 2.05], 54],
+    ["DESK_APPROACH", 1.75, [1.59, 2.53, 3.84], [2.48, 1.04, 3.63], 58],
+    ["NOTEBOOK", 2, [2.49998, 2.16, 3.63], [2.5, 1.053, 3.63], 48],
+    ["KEYS", 2.47, [2.05, 1.87, 2.88], [2.66, 1.05, 2.56], 58],
+    ["DISPLAY", 2.73, [1.77, 1.81, 2.2], [3.14, 1.57, 2.05], 54],
     [
       "MONITOR",
       3,
@@ -72,11 +76,11 @@ export function path(night: boolean, phone: boolean): View[] {
       [3.15, 1.64, 2.05],
       phone ? 68 : 47,
     ],
-    ["NOTICEBOARD", 3.19, [1.48, 1.96, 2.25], [3.44, 2.18, 1.56], 57],
-    ["WINDOW_RETURN", 3.52, [0.12, 2.45, 3.21], [0.24, 2.16, 0], 57],
+    ["NOTICEBOARD", 3.14, [1.48, 2.11, 2.08], [3.44, 2.18, 1.44], 57],
+    ["WINDOW_RETURN", 3.63, [0.12, 2.5, 2.72], [0.24, 2.16, 0], 57],
     ...(night
       ? []
-      : [["THRESHOLD", 3.8, [0.04, 2.41, 0], [0.82, 1.98, -3.4], 61] as View]),
+      : [["THRESHOLD", 3.84, [0.04, 2.41, 0], [0.82, 1.98, -3.4], 61] as View]),
     [
       "GARDEN",
       4,
@@ -93,29 +97,62 @@ export function progress(v: number) {
   i = Math.max(i, 0);
   return i === 4 ? 4 : i + phase(v, stops[i] + rests[i], stops[i + 1]);
 }
-export function view(list: View[], p: number) {
-  const i = Math.max(
-    0,
-    list.findLastIndex((a) => a[1] <= p),
+// Time-weighted monotone Hermite tangents keep the lens between anchors.
+// Unwrap azimuth first. Interpolating aim points can flip near a vertical view.
+export function rail(list: View[]) {
+  let yaw = 0;
+  const keys = list.map(([, p, eye, target, fov]) => {
+    const [x, y, z] = target.map((v, i) => v - eye[i]);
+    const angle = Math.atan2(x, -z);
+    yaw += Math.atan2(Math.sin(angle - yaw), Math.cos(angle - yaw));
+    return {
+      p,
+      data: [
+        ...eye,
+        yaw,
+        Math.atan2(y, Math.hypot(x, z)),
+        Math.hypot(x, y, z),
+        fov,
+      ],
+    };
+  });
+  const slopes = keys.map(({ p, data }, i) =>
+    data.map((v, k) => {
+      if (Number.isInteger(p)) return 0;
+      const a = keys[i - 1],
+        b = keys[i + 1];
+      const l = (v - a.data[k]) / (p - a.p),
+        r = (b.data[k] - v) / (b.p - p);
+      return l * r > 0 ? (2 * l * r) / (l + r) : 0;
+    }),
   );
-  const b = list[i],
-    c = list[i + 1] || b,
-    t = (p - b[1]) / (c[1] - b[1] || 1);
-  function interpolate(k: 2 | 3) {
-    return b[k].map((v, j) => {
-      const end = c[k][j],
-        u = (end - (list[i - 1] || b)[k][j]) * 0.45,
-        w = ((list[i + 2] || c)[k][j] - v) * 0.45;
-      return (
+  return (p: number) => {
+    const i = Math.min(
+      keys.length - 2,
+      Math.max(
+        0,
+        keys.findLastIndex((a) => a.p <= p),
+      ),
+    );
+    const a = keys[i],
+      b = keys[i + 1],
+      dt = b.p - a.p,
+      t = (p - a.p) / dt;
+    const [x, y, z, az, el, r, fov] = a.data.map(
+      (v, k) =>
         v +
-        (end - v) * t * t * (3 - 2 * t) +
-        t * (1 - t) * (u * (1 - t) - w * t)
-      );
-    }) as Point;
-  }
-  return {
-    eye: interpolate(2),
-    target: interpolate(3),
-    fov: b[4] + (c[4] - b[4]) * phase(t, 0, 1),
+        (b.data[k] - v) * t * t * (3 - 2 * t) +
+        dt * t * (1 - t) * (slopes[i][k] * (1 - t) - slopes[i + 1][k] * t),
+    );
+    const h = Math.cos(el) * r;
+    return {
+      eye: [x, y, z] as Point,
+      target: [
+        x + Math.sin(az) * h,
+        y + Math.sin(el) * r,
+        z - Math.cos(az) * h,
+      ] as Point,
+      fov,
+    };
   };
 }

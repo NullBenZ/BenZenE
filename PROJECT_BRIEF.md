@@ -4,7 +4,13 @@
 BenZenE is my personal developer portfolio and creative playground. I'm a second-year CS student who builds things, works with Linux and C/C++, and explores networking and security.
 It must feel personal and designed, never like a template or an AI-generated portfolio.
 
-## 2. Direction
+## 2. Active direction
+
+Fine pixel manga. Keep one reversible world, a warm afternoon outside and a quiet indigo room after dark. Thin ink, patterned shadows and a few folded cranes connect the sill, terrace and desk. Preserve the Shakti lettering, About copy, Eidolon and verified GitHub contact. Skills belong on the physical paper. Use the student's handwritten labels and original technology sketches, with Rust under Learning. Keep navigation and legibility independent of rendering.
+
+The following original directions are historical context for the comparison routes. Inventory, voxel, flower and collection requirements have been retired from the active journey.
+
+## Original direction
 
 Digital Manga × ASCII × voxel environments. Keep one portfolio with two palettes, the same content and identical type in both. Use the manga illustration, asymmetrical text, aligned rules and compact monospace details to establish the direction. A small patch of halftone sits behind the hero, and two corner rules frame the project screenshot.
 
