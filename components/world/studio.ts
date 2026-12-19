@@ -6,12 +6,13 @@ import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeome
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { settings, printSettings } from "./path";
 
-export function studio(scene: T.Scene) {
+export function studio(scene: T.Scene, redraw: () => void) {
   const ink = 0x242238;
   // The architecture is fixed, so shade the vertices once in both light
   // setups. Keep the creases in the original normals. No shadow maps.
   const print = {
     night: { value: 0 },
+    lamp: { value: 1 },
     strength: { value: 0 },
     grain: { value: 0 },
     contrast: { value: 1 },
@@ -23,21 +24,27 @@ export function studio(scene: T.Scene) {
     vertexShader: `
       attribute vec3 sunlight;
       attribute vec3 lamplight;
+      varying vec3 roomPosition;
       uniform float night;
       varying vec3 dye;
       void main(){
+        roomPosition=position;
         dye=mix(sunlight,lamplight,night);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader: `
-      uniform float strength,grain,contrast,levels;
+      uniform float strength,grain,contrast,levels,night,lamp;
+      varying vec3 roomPosition;
       varying vec3 dye;
       void main(){
         vec2 cell=floor(gl_FragCoord.xy);
         vec2 b=mod(cell,2.);
         float screen=(b.x*2.+b.y*3.-4.*b.x*b.y-1.5)*.25;
         float tooth=fract(52.982*fract(dot(cell,vec2(.06711,.005837))))-.5;
-        vec3 value=(dye-.45)*contrast+.45;
+        vec3 lightVector=(roomPosition-vec3(3.05,1.48,3.04))*vec3(.93,1.2,.76);
+        float falloff=1.-smoothstep(.14,2.28,dot(lightVector,lightVector));
+        float pool=floor(falloff*10.+screen+.5)*.1;
+        vec3 value=(dye-.45)*contrast+.45+vec3(.61,.34,.105)*lamp*night*pool;
         gl_FragColor=vec4(floor(value*levels+.5+strength*screen)/levels+tooth*grain,1.);
       }`,
   });
@@ -62,11 +69,6 @@ export function studio(scene: T.Scene) {
             : angle > -0.38
               ? 0.82
               : 0.69) * settings.day;
-      const warmth =
-        Math.max(
-          0,
-          1 - ((x - 2.67) ** 2 + (y - 1.62) ** 2 + (z - 3.24) ** 2) * 0.46,
-        ) ** 2;
       const monitor =
         Math.max(
           0,
@@ -76,12 +78,9 @@ export function studio(scene: T.Scene) {
       day[i * 3] = base.r * light + 0.04;
       day[i * 3 + 1] = base.g * light + 0.016;
       day[i * 3 + 2] = base.b * light * 0.95 + 0.03;
-      night[i * 3] =
-        base.r * (dim * 0.59 + warmth * 0.91 + monitor * 0.29) + 0.035;
-      night[i * 3 + 1] =
-        base.g * (dim * 0.74 + warmth * 0.65 + monitor * 0.51) + 0.043;
-      night[i * 3 + 2] =
-        base.b * (dim * 1.13 + warmth * 0.34 + monitor * 0.7) + 0.103;
+      night[i * 3] = base.r * (dim * 0.59 + monitor * 0.29) + 0.035;
+      night[i * 3 + 1] = base.g * (dim * 0.74 + monitor * 0.51) + 0.043;
+      night[i * 3 + 2] = base.b * (dim * 1.13 + monitor * 0.7) + 0.103;
     }
     g.deleteAttribute("normal");
     g.setAttribute("sunlight", new T.BufferAttribute(day, 3));
@@ -224,8 +223,22 @@ export function studio(scene: T.Scene) {
     );
     edges.length = 0;
   }
+  const prints = new Map<string, T.Texture>();
+  function pixel(name: string) {
+    if (!prints.has(name)) {
+      const t = new T.TextureLoader().load("/pixel/" + name + ".png", redraw);
+      t.colorSpace = T.SRGBColorSpace;
+      t.magFilter = T.NearestFilter;
+      t.minFilter = T.NearestMipmapLinearFilter;
+      prints.set(name, t);
+    }
+    return prints.get(name)!;
+  }
   return {
+    pixel,
+    clear: () => prints.forEach((t) => t.dispose()),
     night: print.night,
+    lamp: print.lamp,
     scene,
     ink,
     solid,

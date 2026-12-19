@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import Image from "next/image";
 import { ThemeControls, projects } from "../../app/previous";
 import Sketchbook from "./Sketchbook";
+import Tide from "./Tide";
 import { contacts } from "../contacts";
 import { phase } from "../story/portrait";
 import { progress, sections, settings, stops } from "./path";
@@ -75,6 +76,41 @@ function Word() {
     </h1>
   );
 }
+const education = {
+  name: "Shakti Singh",
+  course: "B.Tech Computer Science and Engineering",
+  school: "SRM University–AP",
+};
+function Noticeboard() {
+  const [close, set] = useState(false);
+  useEffect(() => {
+    const reset = () => set(false);
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") reset();
+    };
+    window.addEventListener("scroll", reset);
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("scroll", reset);
+      window.removeEventListener("keydown", escape);
+    };
+  }, []);
+  return (
+    <div className="board">
+      <h2 className="visually-hidden">Noticeboard</h2>
+      <button
+        className="document"
+        aria-pressed={close}
+        onClick={() => set(!close)}
+      >
+        <small>EDUCATION</small>
+        <strong>{education.name}</strong>
+        <span>{education.course}</span>
+        <b>{education.school}</b>
+      </button>
+    </div>
+  );
+}
 export default function Journey({ children }: { children?: ReactNode }) {
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -112,11 +148,14 @@ export default function Journey({ children }: { children?: ReactNode }) {
         "translate(" +
         (innerWidth / 2 - w / 2 + (19 - innerWidth / 2 + w / 2) * dock) +
         "px," +
-        ((innerHeight * 0.389 - w * 0.152) * (1 - dock) + 12 * dock) +
+        ((innerHeight * 0.302 - w * 0.152) * (1 - dock) + 12 * dock) +
         "px) scale(" +
         (1 - dock + dock * Math.min(1, 112 / w)) +
         ")";
-      world?.update(p);
+      const turn = phase(v - stops[2], 1.14, 1.67);
+      const book = root.querySelector<HTMLElement>(".sketchbook")!;
+      book.dataset.page = turn >= 0.5 ? "1" : "0";
+      world?.update(p, turn);
       pages.forEach((page, i) => {
         const layer = page.firstElementChild as HTMLElement;
         const opacity =
@@ -172,8 +211,10 @@ export default function Journey({ children }: { children?: ReactNode }) {
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
     window.addEventListener("benzene:theme", theme);
+    window.addEventListener("benzene:lamp", theme);
     if (process.env.NODE_ENV === "development")
       window.addEventListener("benzene:control", control);
+    window.addEventListener("benzene:quality", control);
     canvas.addEventListener("webglcontextlost", fail);
     motion.addEventListener("change", start);
     void start();
@@ -184,9 +225,11 @@ export default function Journey({ children }: { children?: ReactNode }) {
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
       window.removeEventListener("benzene:theme", theme);
+      window.removeEventListener("benzene:lamp", theme);
       if (process.env.NODE_ENV === "development")
         window.removeEventListener("benzene:control", control);
       motion.removeEventListener("change", start);
+      window.removeEventListener("benzene:quality", control);
       canvas.removeEventListener("webglcontextlost", fail);
     };
   }, []);
@@ -199,6 +242,22 @@ export default function Journey({ children }: { children?: ReactNode }) {
       <canvas aria-hidden className="world-view" />
       <div className="world-paper" aria-hidden />
       <ThemeControls />
+      <button
+        className="economy"
+        aria-label="Low detail mode"
+        aria-pressed="false"
+        onClick={(e) => {
+          const on = e.currentTarget.getAttribute("aria-pressed") !== "true";
+          e.currentTarget.setAttribute("aria-pressed", String(on));
+          window.dispatchEvent(
+            new CustomEvent("benzene:quality", {
+              detail: { quality: on ? 0.4 : 0 },
+            }),
+          );
+        }}
+      >
+        ◩
+      </button>
       <Word />
       <a
         href="#hero"
@@ -260,23 +319,52 @@ export default function Journey({ children }: { children?: ReactNode }) {
               </>
             )}
             {i === 1 && (
-              <div className="bio">
-                <h2>About</h2>
-                <blockquote>
-                  I wanted to understand <em>how things break</em>, so I could
-                  learn how to fix them and make them even better.
-                </blockquote>
-                <p>
-                  My name is Shakti Singh. I&apos;m 20. I like to understand the
-                  concept behind how something works and how I can break it, and
-                  that is how I got into the field of cybersecurity. I like all
-                  kinds of music, and anime and drawing are my hobbies.
-                </p>
-              </div>
+              <>
+                <div className="lamp-scene">
+                  <button
+                    className="lamp"
+                    type="button"
+                    aria-label="Desk lamp"
+                    aria-pressed="true"
+                    onClick={(e) => {
+                      const button = e.currentTarget;
+                      button.setAttribute(
+                        "aria-pressed",
+                        String(button.getAttribute("aria-pressed") !== "true"),
+                      );
+                      window.dispatchEvent(new Event("benzene:lamp"));
+                    }}
+                  >
+                    <span aria-hidden>Desk lamp</span>
+                  </button>
+                </div>
+                <div className="bio">
+                  <h2>About</h2>
+                  <blockquote>
+                    I wanted to understand <em>how things break</em>, so I could
+                    learn how to fix them and make them even better.
+                  </blockquote>
+                  <p>
+                    My name is Shakti Singh. I&apos;m 20. I like to understand
+                    the concept behind how something works and how I can break
+                    it, and that is how I got into the field of cybersecurity. I
+                    like all kinds of music, and anime and drawing are my
+                    hobbies.
+                  </p>
+                </div>
+              </>
             )}
             {i === 2 && <Sketchbook />}
-            {i === 3 && (
+            {i === 3 && <Noticeboard />}
+            {i === 4 && (
               <div className="work">
+                <div className="desktop">
+                  <span>◆　1　 2　 3</span> shakti@linux
+                </div>
+                <div className="tabs">
+                  <span>◈　Eidolon</span>
+                </div>
+                <div className="address">⌂　 ~/projects/eidolon</div>
                 <h2 className="visually-hidden">Projects</h2>
                 {projects.map((project) => (
                   <article key={project.url}>
@@ -303,9 +391,10 @@ export default function Journey({ children }: { children?: ReactNode }) {
                 ))}
               </div>
             )}
-            {i === 4 && (
+            {i === 5 && (
               <footer className="ending">
                 <h2>Contact</h2>
+                <Tide />
                 <address>
                   {Object.entries(contacts).map(
                     ([label, url]) =>

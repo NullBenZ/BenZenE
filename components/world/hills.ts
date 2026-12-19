@@ -1,373 +1,107 @@
-import * as T from "three";
-import { randomSequence } from "../story/world";
-import type { Studio } from "./studio";
 import { settings } from "./path";
+import * as T from "three";
+import type { Studio } from "./studio";
+export function wind(t: number, x: number) {
+  return (
+    0.53 * Math.sin(t * 1.37 + x) +
+    0.26 * Math.cos(t * 2.71 - x) +
+    Math.max(0, Math.sin(0.43 * t + x * 0.07)) ** 5 * Math.sin(4 * t + x)
+  );
+}
 export function hills(s: Studio) {
-  const { canvas, scene, box, rod, line } = s;
-  // Cylinders meet at the rear of the room. Draw each depth separately for parallax.
-  function layer(r: number, night: boolean, near: boolean) {
-    const w = 6144,
-      h = 1728,
-      scale = innerWidth < 760 ? 0.5 : 0.75,
-      top = near ? 870 : 0;
-    const c = canvas(w * scale, (h - top) * scale),
-      rand = randomSequence(near ? 63 : 41);
-    c.scale(scale, scale);
-    c.translate(0, -top);
-    const pen = night ? "#191e39" : "#394761";
-    function poly(points: number[], color: string, l = 1.5) {
-      c.beginPath();
-      for (let i = 0; i < points.length; i += 2)
-        c.lineTo(points[i], points[i + 1]);
-      c.closePath();
-      c.fillStyle = color;
-      c.fill();
-      c.lineWidth = l;
-      c.strokeStyle = pen;
-      if (l) c.stroke();
-    }
-    function rect(
-      x: number,
-      y: number,
-      a: number,
-      b: number,
-      color: string,
-      l = 0,
-    ) {
-      c.fillStyle = color;
-      c.fillRect(x, y, a, b);
-      if (l) {
-        c.strokeStyle = pen;
-        c.lineWidth = l;
-        c.strokeRect(x, y, a, b);
-      }
-    }
-    function dot(x: number, y: number, r: number, color: string) {
-      c.fillStyle = color;
-      c.beginPath();
-      c.arc(x, y, r, 0, Math.PI * 2);
-      c.fill();
-    }
-    if (!near) {
-      const sky = c.createLinearGradient(0, 130, 0, 955);
-      sky.addColorStop(0, night ? "#101731" : "#589acd");
-      sky.addColorStop(0.72, night ? "#324473" : "#a6dae8");
-      sky.addColorStop(1, night ? "#77648a" : "#ffedd0");
-      c.fillStyle = sky;
-      c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 1200; i++) {
-        const x = rand() * w,
-          y = rand() * 850,
-          a = rand() * 1.7;
-        if (night) dot(x, y, a, "#fff6cb");
-      }
-
-      // Long, broken banks of cumulus with a darker scalloped underside.
-      for (let k = 0; k < 23; k++) {
-        const x = k * 272 + rand() * 92,
-          y = 430 + rand() * 350;
-        if (Math.abs(x - 3020) < 270 && y > 575) continue;
-        const w = 96 + rand() * 284,
-          h = 28 + rand() * 76;
-        const puffs = Array.from({ length: 39 }, (_, j) => {
-          const u = j / 38,
-            f = Math.sin(Math.PI * u);
-          return [
-            x + u * w,
-            y - (0.5 + 0.37 * Math.cos(u * 9)) * f * h - rand() * 11,
-            3 + f * h * (0.16 + rand() * 0.24),
-          ];
-        });
-        const high = night ? "#525c89" : "#fffbef",
-          mid = night ? "#394578" : "#d9ecf3",
-          low = night ? "#293564" : "#a0c6dc";
-        for (const [dy, col] of [
-          [14, low],
-          [6, mid],
-          [-5, high],
-        ] as const) {
-          poly(
-            [
-              x,
-              y + dy,
-              ...puffs.flatMap(([xx, yy]) => [xx, yy + dy]),
-              x + w,
-              y + dy,
-            ],
-            col,
-            0,
-          );
-          for (const [xx, yy, rr] of puffs) dot(xx, yy + dy, rr, col);
-        }
-        for (let j = 0; j < 30; j++) {
-          const [xx, yy, rr] = puffs[Math.floor(rand() * puffs.length)];
-          dot(xx, yy + rr, rr * rand() * 0.4, mid);
-          rect(xx - 21, yy + rr, rand() * 30, 1.4, mid);
-        }
-        for (let j = 0; j < 10; j++)
-          rect(
-            x + rand() * w - 60,
-            y + rand() * 21,
-            rand() * 110,
-            rand() * 3,
-            mid,
-          );
-      }
-      for (let i = 0; i < 3; i++) {
-        const ridge = [0, h];
-        for (let x = 0; x <= w; x += 6)
-          ridge.push(
-            x,
-            860 +
-              37 * i +
-              42 * Math.sin(x / 160 + i) +
-              21 * Math.cos(x / 61) +
-              rand() * 10,
-          );
-        poly(
-          [...ridge, w, h],
-          (night
-            ? ["#4f567f", "#373e68", "#252f54"]
-            : ["#94bed4", "#719bb2", "#648e98"])[i],
-          0,
-        );
-      }
-      if (night) {
-        const moonX = innerWidth / innerHeight < 0.93 ? 3196 : 3540;
-        dot(moonX, 538, 57, "#fff4cb");
-        dot(moonX - 24, 517, 49, "#273972");
-      }
-      const x = 2655,
-        y = 876;
-      poly(
-        [x - 14, y, x - 5, y - 167, x + 5, y - 167, x + 15, y],
-        night ? "#2c3658" : "#ede1cd",
+  const { canvas, scene } = s;
+  function print(name: string) {
+    return [s.pixel(name + "0"), s.pixel(name + "1")];
+  }
+  function ring(name: string, r: number, w: number, h: number, y: number) {
+    const maps = print(name),
+      mesh = new T.Mesh(
+        new T.CylinderGeometry(r, r, (r * 2 * Math.PI * h) / w, 96, 1, true),
+        new T.MeshBasicMaterial({
+          map: maps[0],
+          side: T.BackSide,
+          alphaTest: 0.5,
+        }),
       );
-      rect(x - 2, y - 273, 4, 111, pen);
-      rect(x - 8, y - 183, 16, 54, pen);
-      for (let j = 0; j < 3; j++)
-        rect(
-          x - 21,
-          y - 168 + j * 8,
-          42,
-          7,
-          j === 1 ? "#d97852" : "#ebdfcf",
-          2,
-        );
-      dot(x, y - 275, 4, "#ff7759");
-    }
-    for (let row = 0; row < (near ? 2 : 3); row++) {
-      let x = -10;
-      while (x < w) {
-        const a = (near ? 84 : 27) * (1 + rand() * 1.6),
-          y =
-            (near ? 1010 : 896) +
-            row * (near ? 115 : 47) +
-            rand() * 78 +
-            Math.sin(x / 184) * 38;
-        const wall = (
-          night
-            ? ["#555479", "#444569", "#333655", "#695d78"]
-            : ["#f6cfaf", "#f6ecd4", "#eed1ae", "#b5cfd1"]
-        )[Math.floor(rand() * 4)];
-        const roof = (
-          night
-            ? ["#323557", "#2e304f", "#593d5f"]
-            : ["#db6951", "#558199", "#ec895c"]
-        )[Math.floor(rand() * 3)];
-        const l = near ? 2 : 1;
-        rect(x, y, a, 623, wall, l);
-        rect(x + a * 0.69, y, a * 0.31, 620, night ? "#282e52" : "#968b91", l);
-        for (let j = 0; j < 3; j++)
-          for (let k = 0; k < 3; k++) {
-            const u = x + a * (0.06 + k * 0.21),
-              v = y + a * (0.13 + j * 0.35);
-            rect(
-              u,
-              v,
-              a * 0.145,
-              a * 0.19,
-              rand() > 0.51 && night
-                ? "#ffd598"
-                : night
-                  ? "#222a46"
-                  : "#52627a",
-              l,
-            );
-            if (near) {
-              rect(
-                u + 1,
-                v + 1,
-                a * 0.14,
-                a * 0.05,
-                night ? "#272a4333" : "#a6cadc77",
-              );
-              rect(u - 2, v - 2, a * 0.173, 2, pen);
-              rect(u + 1, v + 4, 2, a * 0.145, "#ffdfab66");
-            }
-            rect(u + a * 0.065, v, 1, a * 0.19, wall);
-            rect(u - 2, v + a * 0.19, a * 0.17, 3, pen);
-          }
-        if (rand() > 0.39) {
-          poly(
-            [
-              x - a * 0.1,
-              y + 5,
-              x + a * 0.17,
-              y - a * 0.22,
-              x + a * 0.76,
-              y - a * 0.22,
-              x + a * 1.08,
-              y + 5,
-            ],
-            roof,
-            l,
-          );
-          for (let k = 0; k < 14; k++) {
-            const u = x + a * (0.17 + k * 0.043);
-            poly(
-              [u, y - a * 0.22, u - a * 0.26, y + 4, u - a * 0.25, y + 4],
-              pen,
-              0,
-            );
-          }
-        } else {
-          rect(x - 4, y - 7, a + 8, 10, wall, l);
-          rect(x + a * 0.56, y - a * 0.19, a * 0.23, a * 0.14, wall, l);
-          rect(x + a * 0.25, y - a * 0.48, 2, a * 0.48, pen);
-          rect(x + a * 0.14, y - a * 0.39, a * 0.22, 2, pen);
-        }
-        x += a * 0.96;
-      }
-    }
-    const texture = new T.CanvasTexture(c.canvas);
-    texture.colorSpace = T.SRGBColorSpace;
-    const mesh = new T.Mesh(
-      new T.CylinderGeometry(
-        r,
-        r,
-        (r * (h - top) * Math.PI * 2) / w,
-        128,
-        1,
-        true,
-      ),
-      new T.MeshBasicMaterial({
-        map: texture,
-        side: T.BackSide,
-        alphaTest: 0.4,
-      }),
-    );
-    mesh.renderOrder = near ? 1 : 2;
-    mesh.position.y = 2.5 - (top * r * Math.PI) / w;
+    mesh.position.y = y;
     scene.add(mesh);
-    return mesh;
+    return { maps, mesh };
   }
-  const layers = [false, true].map((n) => [
-    layer(58, n, false),
-    layer(17, n, true),
-  ]);
-  for (let i = 0; i < 8; i++) {
-    const x = i * 3.4 - 12;
-    box([x, -1.8, -10 - (i % 3)], [3.28, 4.6, 3], 0xe2c4a8);
-    for (let j = -1; j <= 1; j += 2)
-      box(
-        [x + j * 0.91, 0.74, -10 - (i % 3)],
-        [2.06, 0.13, 3.4],
-        i % 3 ? 0xb9624c : 0x657f8a,
-        [0, 0, -j * 0.33],
+  const air = ring("air", 55, 3072, 768, 2.5);
+  const sea = ring("sea", 23, 3072, 320, 1.7 - (160 * 23 * Math.PI * 2) / 3072);
+  const tide = { value: 0 };
+  // Perturb only the water and the wet sand. Keep the horizon exactly level.
+  sea.mesh.material.onBeforeCompile = (shader) => {
+    shader.uniforms.tide = tide;
+    shader.fragmentShader =
+      "uniform float tide;\n" +
+      shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `
+      vec2 p=vMapUv;
+      float row=floor((1.-p.y)*320.);
+      float u=p.x*3072.;
+      float coast=smoothstep(50.,88.,row)*(1.-smoothstep(105.,127.,row));
+      p.y+=floor(coast*(3.*sin(tide+u*.032)+1.5*sin(tide*1.67+u*.073))+.5)/320.;
+      p.x+=floor((1.-smoothstep(62.,83.,row))*4.*sin(tide*.87+row*.74))/3072.;
+      diffuseColor*=texture2D(map,p);
+    `,
       );
-    const front = -8.49 - (i % 3);
-    // Deep eaves, timber sashes and the shadow beneath the ridge.
-    box([x, 0.39, front], [3.33, 0.095, 0.15], 0x664841, undefined, false);
-    box([x, 1.106, front - 1.52], [0.14, 0.1, 3.52], 0x594544);
-    for (const side of [-1, 1]) {
-      box(
-        [x + side * 1.55, -0.27, front],
-        [0.1, 1.28, 0.126],
-        0x64505a,
-        undefined,
-        false,
-      );
-      for (let k = 0; k < 7; k++) {
-        const z = front - 0.28 * k;
-        line([
-          [x + side * 0.08, 1.098, z],
-          [x + side * 1.86, 0.486, z],
-        ]);
-      }
-    }
-    if (i % 3 === 1) {
-      const a = x + 0.31;
-      line([
-        [a, 1, front],
-        [a + 0.015, 1.78, front],
-        [a + 0.32, 1.86, front],
-      ]);
-      for (let j = 0; j < 4; j++)
-        line([
-          [a - 0.18 + j * 0.1, 1.58, front],
-          [a - 0.18 + j * 0.1, 1.86, front],
-        ]);
-    }
-    for (let j = -1; j < 2; j++) {
-      const u = x + j * 0.88;
-      box([u, -0.24, front], [0.53, 0.66, 0.04], 0x46546a);
-      box([u, 0.11, front], [0.64, 0.065, 0.124], 0x6c5956, undefined, false);
-      box(
-        [u, -0.24, front + 0.028],
-        [0.03, 0.66, 0.03],
-        0xc4b597,
-        undefined,
-        false,
-      );
-      line([
-        [u - 0.25, -0.06, front + 0.04],
-        [u + 0.25, -0.06, front + 0.04],
-      ]);
-    }
+  };
+  for (const texture of sea.maps) texture.wrapS = T.RepeatWrapping;
+  const foam = canvas(2048, 34);
+  foam.font = "bold 11px monospace";
+  foam.fillStyle = "#fffbe5";
+  for (let i = 0; i < 292; i++) {
+    if (i % 9 === 0 || i % 13 === 0) continue;
+    const x = i * 7;
+    foam.fillText(
+      "~.:-=^.:~"[i % 9],
+      x,
+      20 + Math.round(5 * Math.sin(x * 0.048) + 3 * Math.cos(x * 0.091)),
+    );
   }
-  for (const x of [-6, 6])
-    rod([x, -0.1, -6.7], [x, 3.2, -6.7], 0.043, 0x43435b);
-  const wire = (x: number) => 1.76 + x * x * 0.039;
-  for (let i = -30; i < 30; i++)
-    line([
-      [i / 5, wire(i / 5), -6.7],
-      [(i + 1) / 5, wire((i + 1) / 5), -6.7],
-    ]);
-  const laundry = [-5.34, -4.19, -3.12, 3.35, 4.24, 5.37].map((x, i) => {
-    const y = wire(x);
-    for (const a of [-0.25, 0.25])
-      box([x + a, y + 0.07 * x * a, -6.65], [0.05, 0.18, 0.05], 0x986347);
-    const cloth = canvas(144, 174);
-    cloth.fillStyle = ["#f8eccb", "#ba6151", "#567799"][i % 3];
-    cloth.strokeStyle = "#32334a";
-    cloth.lineWidth = 3;
-    const cut = new Path2D(
-      i % 2
-        ? "M1 2H143L138 167L7 172Z"
-        : "M24 2H120L142 43L119 58L115 49L120 154L22 162L28 44L21 55L1 38Z",
-    );
-    cloth.fill(cut);
-    cloth.stroke(cut);
-    cloth.clip(cut);
-    cloth.fillStyle = "#30314642";
-    cloth.fill(
-      new Path2D(
-        "M26 0L45 96L39 41L77 151L56 15L124 105L125 28L143 92V174H0V12Z",
-      ),
-    );
-    cloth.fillStyle = "#fff8e688";
-    for (let j = 0; j < 2; j++) cloth.fillRect(0, 129 + j * 11, 144, 4);
-    const mesh = s.sheet(
-      0.84,
-      1.01,
-      [x, y, -6.7],
-      [0, 0, 0.07 * x],
-      new T.CanvasTexture(cloth.canvas),
-      true,
-    );
-    mesh.geometry.translate(0, -0.5, 0);
-    return mesh;
+  const ribbon = new T.Mesh(
+    new T.CylinderGeometry(22.87, 22.87, 2.39, 96, 1, true),
+    new T.MeshBasicMaterial({
+      map: new T.CanvasTexture(foam.canvas),
+      side: T.BackSide,
+      transparent: true,
+      opacity: 0.86,
+    }),
+  );
+  scene.add(ribbon);
+  const ship = s.sheet(
+    1.69,
+    1.39,
+    [0, 0, -21],
+    [0, 0, 0],
+    s.pixel("cutter"),
+    true,
+  );
+  const layers = [air, sea];
+  const disc = canvas(38, 38);
+  disc.fillStyle = "#ffdc87";
+  for (let i = 1; i < 37; i++) {
+    const w = Math.round(Math.sqrt(324 - (i - 18.5) ** 2));
+    disc.fillRect(19 - w, i, w * 2, 1);
+  }
+  const sun = s.sheet(
+    5,
+    5,
+    [-18, 16, -43],
+    [0, 0, 0],
+    new T.CanvasTexture(disc.canvas),
+    true,
+  );
+  sun.material.map!.magFilter = T.NearestFilter;
+  const sky = print("cloud");
+  const clouds = Array.from({ length: 16 }, (_, i) => {
+    const angle = (i * Math.PI) / 8,
+      r = i % 2 ? 27 : 36,
+      w = 9 + ((i * 7) % 6);
+    const mesh = s.sheet(w, w * 0.355, [0, 0, 0], [0, -angle, 0], sky[0], true);
+    return { mesh, angle, r };
   });
   const flock = canvas(512, 144);
   flock.strokeStyle = "#36485d";
@@ -391,9 +125,11 @@ export function hills(s: Studio) {
     for (const [t, col] of ["#fff", "#aff4ff", "#efabdf", "#fffbd2"].entries())
       g.addColorStop(t / 3, col);
     c.strokeStyle = g;
-    c.lineWidth = 3;
+    c.lineWidth = 5;
     c.beginPath();
     c.arc(64, 64, 58, 0, 7);
+    c.fillStyle = "#a1dbff33";
+    c.fill();
     c.stroke();
     c.lineWidth = 8;
     c.lineCap = "round";
@@ -403,8 +139,8 @@ export function hills(s: Studio) {
     c.fillStyle = "#ffffffa0";
     c.fillRect(44, 14, 6, 6);
     const m = s.sheet(
-      0.11 + (i % 4) * 0.05,
-      0.11 + (i % 4) * 0.05,
+      0.18 + (i % 4) * 0.035,
+      0.18 + (i % 4) * 0.035,
       [0, 0, 0],
       [0, 0, 0],
       new T.CanvasTexture(c.canvas),
@@ -412,31 +148,82 @@ export function hills(s: Studio) {
     );
     return m;
   });
-  return (night: boolean, time: number, p: number) => {
-    birds.visible = !night && p < 1.55;
-    birds.position.x = -6 + 2.7 * Math.sin(0.081 * time);
-    birds.position.y = 6.4 + 0.36 * Math.sin(0.19 * time);
-    laundry.forEach((m, i) => {
-      m.rotation.x =
-        0.16 +
-        0.085 * Math.sin(time * 1.4 + i * 0.81) +
-        0.051 * Math.sin(time * 0.74 + i);
-      m.rotation.y = 0.04 * Math.sin(time * 0.94 + i);
-      m.material.color.set(night ? 0x76759b : 0xffffff);
-    });
-    layers.forEach((pair, i) =>
-      pair.forEach(
-        (m) => (m.visible = i === Number(night) && (p < 1.74 || p > 3.28)),
-      ),
+  const loose = Array.from({ length: 4 }, () =>
+    s.sheet(0.16, 0.18, [0, 0, 0], [0, 0, 0], s.pixel("leaf"), true),
+  );
+  const popped = bubbles.map(() => -100);
+
+  function hit(ray: T.Raycaster, t: number) {
+    for (const [i, m] of bubbles.entries())
+      if (m.visible && ray.intersectObject(m).length && t - popped[i] > 3) {
+        popped[i] = t;
+        return true;
+      }
+    return false;
+  }
+  function animate(night: boolean, time: number, p: number) {
+    tide.value = Math.floor(time * 12) / 12;
+    const visible = p < 1.74 || p > 4.25;
+    for (const { mesh, maps } of layers) {
+      mesh.visible = visible;
+      mesh.material.map = maps[+night];
+    }
+    ship.visible = ribbon.visible = visible;
+    ribbon.position.y = -2.05 + 0.12 * Math.sin(time);
+    ribbon.rotation.y = 0.012 * Math.sin(time * 0.58);
+    ribbon.material.color.set(night ? 0x89aedb : 0xffffff);
+    ship.position.set(
+      -8.65 + 1.7 * Math.sin(time * 0.046),
+      2.01 + 0.046 * Math.sin(time * 1.8),
+      -21,
     );
-    bubbles.forEach((b, i) => {
-      b.visible = !night && p < 1.6;
-      b.position.set(
-        (i % 2 ? 1 : -1) * (1.12 + (i % 5) * 0.39) +
-          0.13 * Math.cos(time * 0.61 + i),
-        1.1 + ((i * 1.67 + time * 0.13) % 3.7),
-        -0.32 - (i % 4) * 0.79,
+    ship.rotation.z = 0.045 * Math.sin(time * 1.12);
+    ship.material.color.set(night ? 0x9481b1 : 0xffffff);
+    sun.visible = visible;
+    sun.material.color.set(night ? 0xffddba : 0xffffff);
+    clouds.forEach(({ mesh, angle, r }, i) => {
+      mesh.visible = visible;
+      if (!visible) return;
+      const theta = angle + time * (i % 2 ? 0.0032 : 0.0014);
+      mesh.position.set(
+        r * Math.sin(theta),
+        8.1 + ((i * 7) % 9),
+        -r * Math.cos(theta),
       );
+      mesh.rotation.y = -theta;
+      mesh.material.map = sky[+night];
     });
-  };
+    loose.forEach((m, i) => {
+      const age = (time + i * 6.3) % 25;
+      m.visible = visible && age < 5.3;
+      m.position.set(
+        (i % 2 ? 1 : -1) * (2.1 - age * 0.49) + 0.14 * wind(time, i),
+        2.99 - age * 0.52,
+        -5.4,
+      );
+      m.rotation.z = age * 2 + i;
+      m.rotation.y = age * 3;
+      m.material.color.set(night ? 0x808dbb : 0xffffff);
+    });
+    birds.visible = visible && time % 24 < 14;
+    birds.position.set(
+      -12 + (time % 24) * 1.74,
+      6.4 + 0.54 * Math.sin(0.85 * time),
+      -15,
+    );
+    birds.scale.y = 0.92 + 0.32 * Math.sin(Math.floor(time * 10) * 1.5);
+    bubbles.forEach((m, i) => {
+      const age = time - popped[i],
+        y = (i * 2.8 + time * 0.19 + 0.83) % 8;
+      m.visible = visible && y < 4.9 && (age < 0.45 || age > 6);
+      m.position.set(
+        (i % 2 ? 1 : -1) * (1.58 + i * 0.16) + 0.15 * wind(time * 0.53, i),
+        0.8 + y,
+        -0.7 - i * 0.57,
+      );
+      m.scale.setScalar(age < 0.45 ? 1 + Math.floor(age * 18) * 0.16 : 1);
+      m.material.opacity = age < 0.45 ? 1 - age / 0.45 : 0.87;
+    });
+  }
+  return { hit, animate };
 }

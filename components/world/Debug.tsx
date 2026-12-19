@@ -44,7 +44,7 @@ function Debug() {
         <input
           type="range"
           min={0}
-          max={7.45}
+          max={stops[stops.length - 1]}
           step={0.001}
           value={v}
           onChange={(e) => go(+e.target.value)}
@@ -66,7 +66,7 @@ function Debug() {
         onChange={(e) => {
           const p = +e.target.value;
           let a = 0,
-            b = 7.45;
+            b = stops[stops.length - 1];
           if (Number.isInteger(p)) return go(stops[p]);
           for (let j = 0; j < 22; j++) {
             const mid = (a + b) / 2;
@@ -85,7 +85,7 @@ function Debug() {
           </option>
         ))}
       </select>
-      {["outlines", "dots", "ambient", "ui", "character"].map((k) => (
+      {["outlines", "dots", "ambient", "ui"].map((k) => (
         <label key={k}>
           <input
             type="checkbox"

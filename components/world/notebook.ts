@@ -108,10 +108,25 @@ export function notebook(s: Studio) {
   }
   bend(left, 1, 0);
   bend(right, 0, 0);
-  let last = -1;
-  return (q: number) => {
+  const mobile = leaf(textures[0], T.FrontSide);
+  const verso = leaf(textures[1], T.BackSide, true);
+  let last = -1,
+    old = -2;
+  return (q: number, page: number, time: number) => {
     const t = phase(q, 1.63, 1.97);
+    if (page !== old) {
+      mobile.visible = verso.visible = page >= 0;
+      right.material.map = page >= 0 ? drawing : textures[1];
+      back.material.map = page >= 0 ? study : textures[0];
+      if (page >= 0) {
+        bend(mobile, page, 0.008);
+        bend(verso, page, 0.008);
+      }
+      old = page;
+    }
     if (t === last) return;
+    group.rotation.x =
+      -Math.PI / 2 + 0.002 * Math.sin(time * 2) * Math.sin(t * Math.PI);
     last = t;
     bend(front, t, 0.003);
     bend(back, t, 0.003);

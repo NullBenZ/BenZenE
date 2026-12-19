@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { drawLeaf, rows, learning } from "./ink";
 
 function Leaf({ side }: { side: number }) {
@@ -34,25 +34,11 @@ function Leaf({ side }: { side: number }) {
   );
 }
 export default function Sketchbook() {
-  const [side, set] = useState(0);
   return (
-    <div className="sketchbook" data-page={side}>
+    <div className="sketchbook">
       <h2 className="visually-hidden">Skills</h2>
       <Leaf side={0} />
       <Leaf side={1} />
-      <button
-        type="button"
-        className="page-turn"
-        onClick={() => {
-          const page = 1 - side;
-          set(page);
-          window.dispatchEvent(
-            new CustomEvent("benzene:leaf", { detail: page }),
-          );
-        }}
-      >
-        {side ? "← Languages & learning" : "Web, tools & systems →"}
-      </button>
     </div>
   );
 }

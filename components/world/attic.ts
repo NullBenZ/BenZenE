@@ -1,3 +1,4 @@
+import { wind } from "./hills";
 import { notebook } from "./notebook";
 import * as T from "three";
 import type { Studio } from "./studio";
@@ -87,35 +88,101 @@ export function attic(s: Studio, redraw: () => void) {
   box([0, 3.1, 7.23], [8, 6.2, 0.2], 0xbb9272);
   for (let i = 0; i < 24; i++)
     box([0, -0.05, i * 0.31], [8, 0.1, 0.308], i % 2 ? oak : 0xc48557);
-  // Small framed mountain print and hanging sketch sheets on the rear wall.
-  box([-0.15, 2.17, 7.09], [2.04, 1.34, 0.06], walnut);
-  box([-0.15, 2.17, 7.05], [1.97, 1.27, 0.03], paper);
-  const print = canvas(400, 240);
-  print.fillStyle = "#95cbd6";
-  print.fillRect(0, 0, 400, 240);
-  print.fillStyle = "#ff7151";
-  print.beginPath();
-  print.arc(273, 80, 46, 0, 7);
-  print.fill();
-  for (let i = 0; i < 3; i++) {
-    print.fillStyle = ["#648da0", "#345974", "#1b3545"][i];
-    print.beginPath();
-    print.moveTo(0, 240);
-    for (let j = 0; j < 410; j += 10)
-      print.lineTo(
-        j,
-        128 + 39 * i + 33 * Math.sin(j * 0.019 + i * 4) + rand() * 12,
+  // Weatherboards stop at the circular window trim.
+  for (let i = 0; i < 23; i++) {
+    const y = 0.16 + i * 0.19;
+    const edge = Math.sqrt(Math.max(0, 2.36 ** 2 - (y - 2.55) ** 2));
+    for (const side of [-1, 1]) {
+      box(
+        [(side * (4 + edge)) / 2, y, -0.097],
+        [4 - edge, 0.026, 0.046],
+        0xbf9976,
+        undefined,
+        false,
       );
-    print.lineTo(400, 240);
-    print.fill();
+    }
   }
-  sheet(
-    1.88,
-    1.14,
-    [-0.15, 2.17, 7.02],
-    [0, Math.PI, 0],
-    new T.CanvasTexture(print.canvas),
+  for (const side of [-1, 1]) {
+    box([side * 3.88, 2.25, -0.14], [0.15, 4.5, 0.18], trim);
+    box([side * 2.02, 5.23, -0.74], [4.72, 0.16, 0.16], walnut, [
+      0,
+      0,
+      -side * 0.393,
+    ]);
+    box([side * 3.93, 4.33, -0.24], [0.19, 0.18, 1.5], trim);
+  }
+  box([0, 2.96, 7.09], [1.99, 2.54, 0.08], walnut);
+  box([0, 2.96, 7.03], [1.88, 2.43, 0.04], paper);
+  const portraitPrint = canvas(192, 256);
+  const printMap = new T.CanvasTexture(portraitPrint.canvas);
+  printMap.magFilter = T.NearestFilter;
+  printMap.minFilter = T.NearestMipmapLinearFilter;
+  const framed = sheet(1.66, 2.21, [0, 2.96, 6.998], [0, Math.PI, 0], printMap);
+  const oldHero = new Image();
+  oldHero.onload = () => {
+    const { width, height } = portraitPrint.canvas;
+    portraitPrint.imageSmoothingQuality = "high";
+    portraitPrint.drawImage(oldHero, 0, 0, width, height);
+    const image = portraitPrint.getImageData(0, 0, width, height);
+    const ramp = [
+      [32, 24, 43],
+      [77, 37, 55],
+      [139, 50, 60],
+      [193, 95, 83],
+      [226, 149, 124],
+      [247, 195, 166],
+      [255, 231, 204],
+    ];
+    // Reinforce fine ink strokes before the wall print shrinks into mipmaps.
+    const light = new Float32Array(width * height);
+    for (let i = 0; i < light.length; i++) {
+      const j = i * 4;
+      light[i] =
+        0.35 * image.data[j] +
+        0.53 * image.data[j + 1] +
+        0.12 * image.data[j + 2];
+    }
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x;
+        let ink = light[i];
+        if (x >= 2 && x < width - 2 && y >= 2 && y < height - 2) {
+          const nearby =
+            (light[i - 2] +
+              light[i + 2] +
+              light[i - 2 * width] +
+              light[i + 2 * width]) /
+            4;
+          ink += Math.max(-46, Math.min(32, (ink - nearby) * 1.15));
+        }
+        const dot = [0, 2, 3, 1][(x % 2) + 2 * (y % 2)];
+        const tone = Math.round((ink - 22) / 34 + (dot - 1.5) * 0.11);
+        image.data.set(
+          ramp[Math.max(0, Math.min(ramp.length - 1, tone))],
+          i * 4,
+        );
+      }
+    }
+    portraitPrint.putImageData(image, 0, 0);
+    printMap.needsUpdate = true;
+    redraw();
+  };
+  oldHero.src = "/art/shakti-hero.png";
+  box([3.67, 2.48, 3.57], [0.52, 0.075, 1.62], oak);
+  const minis = sheet(
+    0.73,
+    0.5,
+    [3.52, 2.765, 3.29],
+    [0, -Math.PI / 2, 0],
+    s.pixel("keepsakes"),
+    true,
   );
+  for (let i = 0; i < 5; i++)
+    box(
+      [3.64, 2.73, 3.77 + i * 0.093],
+      [0.31, 0.43 + (i % 3) * 0.044, 0.084],
+      [blue, red, paper, trim, oak][i],
+    );
   box([0, 0.38, -2.56], [10, 0.16, 5], 0xb37759);
   for (let i = 0; i < 18; i++)
     line([
@@ -127,6 +194,7 @@ export function attic(s: Studio, redraw: () => void) {
   box([0, 1.14, -5], [10, 0.06, 0.06], trim);
   // Raised planters and a few individual pots. Curved stems have a lighter
   // sun-facing blade, ink veins and narrow shadows across the boards.
+  const shoots: ReturnType<typeof sheet>[] = [];
   function plant(x: number, y: number, z: number, a: number, pot = true) {
     if (pot) {
       rod([x, y, z], [x, y + 0.35 * a, z], 0.164 * a, 0x974c36, 0.214 * a);
@@ -134,6 +202,16 @@ export function attic(s: Studio, redraw: () => void) {
       rod([x, y + 0.37 * a, z], [x, y + 0.378 * a, z], 0.193 * a, walnut);
     }
     const base = y + (pot ? 0.37 * a : 0);
+    const sprig = sheet(
+      0.26 * a,
+      0.47 * a,
+      [x, base, z + 0.13],
+      [0, 0, 0],
+      s.pixel("leaf"),
+      true,
+    );
+    sprig.geometry.translate(0, 0.22 * a, 0);
+    shoots.push(sprig);
     for (let i = 0; i < 16; i++) {
       const angle = i * 2.4 + rand() * 0.31,
         height = (0.26 + rand() * 0.48) * a,
@@ -249,35 +327,35 @@ export function attic(s: Studio, redraw: () => void) {
       );
     }
   }
-  box([3.86, 2.43, 1.57], [0.11, 1.4, 2.07], walnut);
-  box([3.79, 2.43, 1.57], [0.04, 1.3, 1.97], 0xbd8359);
-  for (let i = 0; i < 5; i++) {
-    const z = 0.94 + i * 0.3,
-      y = 2.74 - rand() * 0.38;
-    box([3.747, y, z], [0.017, 0.49, 0.35], paper, [0.2 * Math.cos(i), 0, 0]);
-    if (i % 2)
-      box(
-        [3.726, y + 0.24, z],
-        [0.008, 0.07, 0.21],
-        0xe1bf8a,
-        [0.21, 0, 0],
-        false,
-      );
-    rod([3.74, y + 0.17, z], [3.71, y + 0.17, z], 0.027, red);
-    for (let k = 0; k < 4; k++)
-      line([
-        [3.732, y - 0.09 + k * 0.05, z - 0.1],
-        [3.732, y - 0.09 + k * 0.05, z + 0.07],
-      ]);
-  }
-  // Faded pencil hatching in the shadow of the frame.
-  for (let i = 0; i < 22; i++) {
-    const z = 0.7 + i * 0.081;
-    line([
-      [3.763, 3.068, z],
-      [3.763, 3.018 - rand() * 0.033, z + 0.043],
-    ]);
-  }
+  box([3.86, 3, 1.65], [0.11, 1.4, 2.07], walnut);
+  box([3.79, 3, 1.65], [0.04, 1.3, 1.97], 0xbd8359);
+  const board = sheet(
+    1.97,
+    1.3,
+    [3.764, 3, 1.65],
+    [0, -Math.PI / 2, 0],
+    s.pixel("board"),
+  );
+  const curtains = [-1, 1].map((side) => {
+    const mesh = sheet(
+      0.92,
+      3.74,
+      [side * 2.08, 4.97, 0.4],
+      [0, 0, 0],
+      s.pixel("curtain"),
+      true,
+    );
+    mesh.geometry.translate(0, -1.87, 0);
+    mesh.scale.x = side;
+    return mesh;
+  });
+  const cursor = sheet(
+    0.036,
+    0.064,
+    [3.102, 1.31, 1.53],
+    [0, -Math.PI / 2, 0],
+    s.pixel("key"),
+  );
   // A single desk, facing the right wall. Looking along +X puts +Z on the right.
   solid(
     new T.BoxGeometry(1.55, 0.14, 3.46, 9, 1, 20),
@@ -295,8 +373,8 @@ export function attic(s: Studio, redraw: () => void) {
   for (const x of [2.13, 3.41])
     for (const z of [1.2, 4.34])
       box([x, 0.47, z], [0.115, 0.94, 0.115], walnut);
-  box([1.38, 0.603, 2.94], [0.86, 0.21, 0.85], trim);
-  box([0.97, 0.76, 2.94], [0.12, 0.51, 0.77], trim, [0, 0, 0.13]);
+  box([1.38, 0.467, 2.94], [0.86, 0.21, 0.85], trim);
+  box([0.97, 0.69, 2.94], [0.12, 0.51, 0.77], trim, [0, 0, 0.13]);
   box([1.16, 0.94, 2.63], [0.42, 0.065, 0.16], trim);
   box([1.17, 0.823, 2.63], [0.078, 0.21, 0.088], ink);
   rod([1.36, 0, 2.94], [1.36, 0.52, 2.94], 0.09, ink);
@@ -369,23 +447,94 @@ export function attic(s: Studio, redraw: () => void) {
     redraw();
   };
   image.src = "/art/eidolon-cli.png";
-  return (night: boolean, p: number) => {
-    s.night.value = Number(night);
-    turnPage(p);
-    screen.material.color.setScalar(1 - 0.992 * phase(p, 2.85, 2.982));
-    const blend = Math.round(phase(p, 2.61, 2.95) * 30) / 30;
-    if (ascii && blend !== last) {
-      last = blend;
-      display.fillStyle = "#131926";
-      display.fillRect(0, 0, 1512, 785);
-      display.drawImage(ascii, 0, 0, 1512, 785);
-      display.globalCompositeOperation = "lighter";
-      display.drawImage(ascii, 0, 0, 1512, 785);
-      display.globalCompositeOperation = "source-over";
-      display.globalAlpha = blend;
-      display.drawImage(image, 0, 0, 1512, 785);
-      display.globalAlpha = 1;
-      tex.needsUpdate = true;
-    }
+  const bell = sheet(
+    0.27,
+    0.97,
+    [-1.44, 4.1, 0.26],
+    [0, 0, 0],
+    s.pixel("bell"),
+    true,
+  );
+  bell.geometry.translate(0, -0.485, 0);
+  const dust = Array.from({ length: 9 }, () =>
+    sheet(0.009, 0.009, [0, 0, 0], [0, 0, 0], s.pixel("key"), true),
+  );
+  const glow = sheet(
+    0.52,
+    0.42,
+    [3.06, 1.73, 3.02],
+    [0, -1, 0],
+    new T.CanvasTexture(
+      (() => {
+        const ctx = canvas(32, 32);
+        const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+        g.addColorStop(0, "#ffbe66aa");
+        g.addColorStop(1, "#ffbb6400");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 32, 32);
+        return ctx.canvas;
+      })(),
+    ),
+    true,
+  );
+  let rang = -10;
+  return {
+    touch(ray: T.Raycaster, t: number) {
+      if (ray.intersectObject(bell).length) rang = t;
+    },
+    lamp: bulb,
+    animate(night: boolean, p: number, time: number, page: number) {
+      bell.rotation.z =
+        wind(time, 0.7) * 0.095 +
+        Math.sin((time - rang) * 10) * Math.exp((rang - time) * 1.35) * 0.58;
+      bell.material.color.set(night ? 0xa0b1da : 0xffffff);
+      shoots.forEach((m, i) => {
+        m.rotation.z = wind(Math.floor(time * 9) / 9, i) * 0.22;
+        m.material.color.set(night ? 0x7476a3 : 0xffffff);
+      });
+      dust.forEach((m, i) => {
+        m.visible = !night && p < 1.5;
+        m.position.set(
+          -1.52 + i * 0.34 + 0.13 * wind(time * 0.5, i),
+          1.4 + ((i * 0.75 + time * 0.054) % 2.4),
+          0.68 + 0.13 * Math.cos(i),
+        );
+        m.material.opacity = 0.43 + 0.34 * Math.sin(time * 1.7 + i);
+      });
+      const lit = night && s.lamp.value === 1;
+      minis.material.color.set(night ? (lit ? 0xffcca0 : 0x898dbd) : 0xffffff);
+      framed.material.color.set(night ? 0x9094be : 0xffffff);
+      glow.visible = lit;
+      glow.material.opacity = 0.69 + 0.1 * wind(time, 3);
+      bulb.visible = lit;
+      curtains.forEach((m, i) => {
+        m.rotation.z = 0.029 * wind(Math.floor(time * 10) / 10, i + 1);
+        m.material.color.set(night ? 0x8785b4 : 0xffffff);
+      });
+      board.material.color.set(night ? 0xe9b69c : 0xffffff);
+      bulb.material.color.setScalar(
+        0.86 + 0.08 * Math.sin(time * 3.6) + 0.03 * wind(time, 4),
+      );
+      cursor.visible = time % 1.17 < 0.6 && p < 3.9;
+      s.night.value = Number(night);
+      turnPage(p, page, time);
+      screen.material.color.setScalar(
+        (0.95 + 0.04 * wind(time, 1)) * (1 - 0.98 * phase(p, 3.85, 3.982)),
+      );
+      const blend = Math.round(phase(p, 3.61, 3.95) * 30) / 30;
+      if (ascii && blend !== last) {
+        last = blend;
+        display.fillStyle = "#131926";
+        display.fillRect(0, 0, 1512, 785);
+        display.drawImage(ascii, 0, 0, 1512, 785);
+        display.globalCompositeOperation = "lighter";
+        display.drawImage(ascii, 0, 0, 1512, 785);
+        display.globalCompositeOperation = "source-over";
+        display.globalAlpha = blend;
+        display.drawImage(image, 0, 0, 1512, 785);
+        display.globalAlpha = 1;
+        tex.needsUpdate = true;
+      }
+    },
   };
 }

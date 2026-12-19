@@ -27,7 +27,9 @@ export function engine(canvas: HTMLCanvasElement) {
   });
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(53, 1, 0.025, 120);
-  const s = studio(scene),
+  const s = studio(scene, () => {
+      dirty = true;
+    }),
     town = hills(s),
     room = attic(s, () => {
       dirty = true;
@@ -54,21 +56,21 @@ export function engine(canvas: HTMLCanvasElement) {
     p: 0,
     ambient: true,
     outlines: true,
-    character: true,
+
     quality: 0,
     ...printSettings,
   };
   function resize() {
     phone = innerWidth / innerHeight < 0.93;
+    const ratio = phone ? 0.9 : Math.min(0.68, Math.max(0.5, 780 / innerWidth));
     renderer.setPixelRatio(
       state.density *
         (state.quality ||
           Math.min(
-            devicePixelRatio,
-            phone ? settings.phoneDpr : settings.desktopDpr,
-            software
-              ? Math.min(1, Math.sqrt(600000 / (innerWidth * innerHeight)))
-              : 2,
+            ratio,
+            Math.sqrt(
+              (software ? 580000 : 1040000) / (innerWidth * innerHeight),
+            ),
           )),
     );
     s.style(state);
@@ -76,16 +78,12 @@ export function engine(canvas: HTMLCanvasElement) {
     camera.aspect = innerWidth / innerHeight;
     dirty = true;
   }
-  let page = Number(
-      document.querySelector<HTMLElement>(".sketchbook")?.dataset.page || 0,
-    ),
-    desired = page;
-  function flip(e: Event) {
-    desired = (e as CustomEvent<number>).detail;
-    last = performance.now();
-    dirty = true;
-  }
-  window.addEventListener("benzene:leaf", flip);
+  const lamp = canvas.parentElement!.querySelector<HTMLButtonElement>(".lamp")!;
+  const bulbScreen = new T.Vector3();
+  let page = 0;
+  const ray = new T.Raycaster(),
+    cursor = new T.Vector2();
+  let drag: { id: number; x: number; y: number; pet: boolean } | undefined;
   function paint() {
     const begin =
       process.env.NODE_ENV === "development" ? performance.now() : 0;
@@ -100,18 +98,25 @@ export function engine(canvas: HTMLCanvasElement) {
       (2 * Math.atan((phone ? 0.6 : 1.2) / pageWidth / 2 / 1.107) * 180) /
       Math.PI;
     if (phone) {
-      eye[2] += reading * 0.6 * (page - 0.5);
-      target[2] += reading * 0.6 * (page - 0.5);
+      eye[2] += reading * (0.3 - 0.6 * page);
+      target[2] += reading * (0.3 - 0.6 * page);
     }
     camera.position.set(...eye);
     camera.lookAt(...target);
     camera.fov = fov + (lens - fov) * reading;
     camera.updateProjectionMatrix();
     renderer.setClearColor(night ? 0x171e45 : 0x86c5e5);
-    town(night, time, p);
-    room(night, p);
+    camera.updateMatrixWorld();
+    town.animate(night, time, p);
+    s.lamp.value = Number(lamp.getAttribute("aria-pressed") === "true");
+    if (night && Math.abs(p - 1) < 0.14) {
+      bulbScreen.copy(room.lamp.position).project(camera);
+      lamp.style.left = (bulbScreen.x + 1) * 50 + "%";
+      lamp.style.top = (1 - bulbScreen.y) * 50 + "%";
+    }
+    room.animate(night, p, time, phone ? page : -1);
     folding = birds.animate(night, time);
-    actors.animate(night, time, p, state.character);
+    actors.animate(night, time, p);
     s.outlines.visible = state.outlines;
     renderer.render(scene, camera);
     if (process.env.NODE_ENV === "development") {
@@ -144,21 +149,14 @@ export function engine(canvas: HTMLCanvasElement) {
     if (document.hidden) return;
     const active =
       state.ambient &&
-      (state.p < 1.77 || state.p > 3.34 || folding) &&
+      (![2, 3, 4].includes(state.p) || folding) &&
       !document.documentElement.dataset.themeTransitioning;
     if (
       dirty ||
-      page !== desired ||
       (active && now - last >= 1000 / (software ? 10 : settings.ambientFps) - 1)
     ) {
       if (state.ambient)
         time += last ? Math.max(0, Math.min(0.6, (now - last) / 1000)) : 0;
-      if (page !== desired) {
-        if (!state.ambient) page = desired;
-        page +=
-          (desired - page) * (1 - Math.exp(-0.014 * Math.max(0, now - last)));
-        if (Math.abs(desired - page) < 0.002) page = desired;
-      }
       paint();
       dirty = false;
       last = now;
@@ -177,47 +175,88 @@ export function engine(canvas: HTMLCanvasElement) {
     if (!document.hidden) raf = requestAnimationFrame(tick);
   }
   function interact(e: PointerEvent) {
-    const ray = new T.Raycaster();
-    ray.setFromCamera(
-      new T.Vector2(
-        (e.clientX / innerWidth) * 2 - 1,
-        1 - (e.clientY / innerHeight) * 2,
-      ),
-      camera,
+    if (!e.isPrimary || !state.ambient) return;
+    if (
+      e.type === "pointerup" ||
+      e.type === "pointercancel" ||
+      e.type === "pointerleave"
+    ) {
+      drag = undefined;
+
+      return;
+    }
+    cursor.set(
+      (e.clientX / innerWidth) * 2 - 1,
+      1 - (e.clientY / innerHeight) * 2,
     );
-    if (!state.ambient) return;
-    if (state.p >= 1.77 && state.p <= 3.34) last = performance.now();
-    birds.hit(ray, time);
-    dirty = true;
-    if (actors.cat.visible) {
-      const uv = ray.intersectObject(actors.cat)[0]?.uv;
-      if (uv && uv.x > 0.13 && uv.x < 0.8 && uv.y < 0.95) actors.react(time);
+
+    ray.setFromCamera(cursor, camera);
+    const uv = actors.cat.visible && ray.intersectObject(actors.cat)[0]?.uv;
+    const over = uv && uv.x > 0.08 && uv.x < 0.88 && uv.y > 0.09 && uv.y < 0.83;
+    if (e.type === "pointerdown") {
+      if (over)
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, pet: false };
+      else if (!town.hit(ray, time)) {
+        birds.hit(ray, time);
+        room.touch(ray, time);
+      }
+      dirty = true;
+    }
+    if (!over) return;
+    actors.react(time);
+    if (drag && drag.id === e.pointerId) {
+      const dx = e.clientX - drag.x,
+        dy = e.clientY - drag.y;
+      if (
+        !drag.pet &&
+        Math.abs(dx) > 5 &&
+        (e.pointerType === "mouse" || Math.abs(dx) > Math.abs(dy) * 1.4)
+      ) {
+        drag.pet = true;
+        canvas.setPointerCapture(e.pointerId);
+      }
+      if (drag.pet) {
+        actors.react(time, Math.min(32, Math.hypot(dx, dy)));
+        drag.x = e.clientX;
+        drag.y = e.clientY;
+        dirty = true;
+      }
     }
   }
+  const events = [
+    "pointerdown",
+    "pointermove",
+    "pointerup",
+    "pointerleave",
+    "pointercancel",
+  ] as const;
   resize();
   paint();
   visibility();
   window.addEventListener("resize", resize);
   document.addEventListener("visibilitychange", visibility);
-  canvas.addEventListener("pointerdown", interact);
+  events.forEach((e) => canvas.addEventListener(e, interact));
   return {
     state,
     resize,
     paint,
-    update(p: number) {
-      if (state.p !== p) {
+    update(p: number, leaf: number) {
+      if (state.p !== p || leaf !== page) {
+        page = leaf;
         state.p = p;
         dirty = true;
       }
     },
     destroy() {
       cancelAnimationFrame(raf);
-      window.removeEventListener("benzene:leaf", flip);
+
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", visibility);
-      canvas.removeEventListener("pointerdown", interact);
+      events.forEach((e) => canvas.removeEventListener(e, interact));
+      s.clear();
       scene.traverse((o) => {
         if (o instanceof T.Mesh || o instanceof T.LineSegments) {
+          if (o instanceof T.InstancedMesh) o.dispose();
           o.geometry.dispose();
           o.material.map?.dispose();
           o.material.dispose();

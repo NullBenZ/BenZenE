@@ -1,5 +1,4 @@
-// One artwork sample per physical pixel on ordinary displays. The software
-// renderer has a separate fill budget. Text always stays at native resolution.
+// Sampling is capped in engine.resize. Text stays at native resolution.
 export const printSettings = {
   density: 1,
   dither: 0.46,
@@ -10,22 +9,25 @@ export const printSettings = {
 };
 import { phase } from "../story/portrait";
 export const settings = {
-  desktopDpr: 1.5,
-  phoneDpr: 1.15,
   ink: 0.84,
   dots: 4,
-  breath: 0.009,
-  catCooldown: 1.4,
 
-  bubbles: 11,
+  bubbles: 4,
   pop: 1800,
   ambientFps: 30,
   day: 1,
   night: 0.61,
 };
-export const sections = ["hero", "about", "skills", "projects", "contact"];
-export const stops = [0, 1.65, 3.65, 5.45, 7.45];
-export const rests = [0, 0.52, 0.55, 0.6, 0];
+export const sections = [
+  "hero",
+  "about",
+  "skills",
+  "noticeboard",
+  "projects",
+  "contact",
+];
+export const stops = [0, 1.65, 3.65, 7.75, 10.05, 12.45];
+export const rests = [0, 0.9, 2.85, 1.15, 1.25, 0];
 export type Point = [number, number, number];
 type View = [string, number, Point, Point, number];
 export function path(night: boolean, phone: boolean): View[] {
@@ -45,7 +47,7 @@ export function path(night: boolean, phone: boolean): View[] {
       "ABOUT_DAY",
       1,
       [1.54, 2.51, -5.45],
-      phone ? [-0.67, 1.12, 0] : [1.55, 2.38, 0],
+      phone ? [0.02, 1.12, 0] : [1.55, 2.38, 0],
       phone ? 68 : 48,
     ],
     ["RETURN_PASS", 1.39, [0.14, 2.46, -0.85], [0.42, 2.33, 2], 61],
@@ -57,8 +59,8 @@ export function path(night: boolean, phone: boolean): View[] {
       "ABOUT_NIGHT",
       1,
       [-1.73, 2.33, 5.94],
-      phone ? [2.27, 1.04, 1.8] : [0.89, 2.09, 1.2],
-      phone ? 69 : 54,
+      phone ? [2.66, 0.83, 2.38] : [1.35, 2.05, 1.46],
+      phone ? 60 : 51,
     ],
     ["BEDSIDE", 1.48, [0.05, 2.71, 4.57], [2.22, 1.39, 3.32], 56],
   ];
@@ -67,23 +69,30 @@ export function path(night: boolean, phone: boolean): View[] {
     ...(night ? dark : day),
     ["DESK_APPROACH", 1.75, [1.59, 2.53, 3.84], [2.48, 1.04, 3.63], 58],
     ["NOTEBOOK", 2, [2.49998, 2.16, 3.63], [2.5, 1.053, 3.63], 48],
-    ["KEYS", 2.47, [2.05, 1.87, 2.88], [2.66, 1.05, 2.56], 58],
-    ["DISPLAY", 2.73, [1.77, 1.81, 2.2], [3.14, 1.57, 2.05], 54],
+    ["RISE", 2.35, [1.75, 2.27, 3.14], [3.18, 1.82, 2.62], 59],
+    ["BOARD_APPROACH", 2.69, [1.65, 2.66, 2.35], [3.78, 2.89, 1.84], 55],
+    [
+      "NOTICEBOARD",
+      3,
+      [phone ? 2.05 : 2.17, 3, 1.65],
+      [3.78, 3, 1.65],
+      phone ? 64 : 48,
+    ],
+    ["DISPLAY", 3.57, [1.65, 2.25, 1.85], [3.14, 2.14, 2.05], 54],
     [
       "MONITOR",
-      3,
-      [phone ? 0.27 : 1.87, 1.64, 2.05],
+      4,
+      [phone ? 2.43 : 1.87, 1.64, 2.05],
       [3.15, 1.64, 2.05],
-      phone ? 68 : 47,
+      phone ? 66 : 47,
     ],
-    ["NOTICEBOARD", 3.14, [1.48, 2.11, 2.08], [3.44, 2.18, 1.44], 57],
-    ["WINDOW_RETURN", 3.63, [0.12, 2.5, 2.72], [0.24, 2.16, 0], 57],
+    ["WINDOW_RETURN", 4.63, [0.12, 2.5, 2.72], [0.24, 2.16, 0], 57],
     ...(night
       ? []
-      : [["THRESHOLD", 3.84, [0.04, 2.41, 0], [0.82, 1.98, -3.4], 61] as View]),
+      : [["THRESHOLD", 4.84, [0.04, 2.41, 0], [0.82, 1.98, -3.4], 61] as View]),
     [
       "GARDEN",
-      4,
+      5,
       night
         ? [phone ? 0.74 : 0.1, 2.13, 2.73]
         : [phone ? 0.99 : 0.21, 1.96, -0.67],
@@ -95,7 +104,7 @@ export function path(night: boolean, phone: boolean): View[] {
 export function progress(v: number) {
   let i = stops.findLastIndex((s) => s <= v);
   i = Math.max(i, 0);
-  return i === 4 ? 4 : i + phase(v, stops[i] + rests[i], stops[i + 1]);
+  return i === 5 ? 5 : i + phase(v, stops[i] + rests[i], stops[i + 1]);
 }
 // Time-weighted monotone Hermite tangents keep the lens between anchors.
 // Unwrap azimuth first. Interpolating aim points can flip near a vertical view.
